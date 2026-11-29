@@ -30,6 +30,9 @@ export function DatosEnvioDialog({ conversacionId, lead, trigger, onGuardado }: 
   const [indicaciones, setIndicaciones] = useState(lead.indicacionesEntrega ?? "");
   const [canton, setCanton] = useState(lead.canton ?? "");
   const [provincia, setProvincia] = useState(lead.provincia ?? "");
+  const [cedula, setCedula] = useState(lead.cedula ?? "");
+  const [telefonoContacto, setTelefonoContacto] = useState(lead.telefonoContacto ?? "");
+  const [correo, setCorreo] = useState(lead.correo ?? "");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<{ mensaje: string; sugerencias: string[] } | null>(null);
 
@@ -45,6 +48,9 @@ export function DatosEnvioDialog({ conversacionId, lead, trigger, onGuardado }: 
       setIndicaciones(lead.indicacionesEntrega ?? (t === "agencia" ? INDICACION_AGENCIA : ""));
       setCanton(lead.canton ?? "");
       setProvincia(lead.provincia ?? "");
+      setCedula(lead.cedula ?? "");
+      setTelefonoContacto(lead.telefonoContacto ?? "");
+      setCorreo(lead.correo ?? "");
       setError(null);
     }
   }
@@ -75,6 +81,9 @@ export function DatosEnvioDialog({ conversacionId, lead, trigger, onGuardado }: 
           indicacionesEntrega: indicaciones,
           canton,
           provincia,
+          cedula,
+          telefonoContacto,
+          correo,
         }),
       });
       toast.success("Datos de envío guardados.", { description: "Pulsa «Que Victoria continúe» para que le muestre el resumen al cliente." });
@@ -164,13 +173,29 @@ export function DatosEnvioDialog({ conversacionId, lead, trigger, onGuardado }: 
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid gap-1.5">
-                <Label htmlFor="envio-canton">Ciudad (cantón)</Label>
+                <Label htmlFor="envio-canton">Ciudad</Label>
                 <Input id="envio-canton" value={canton} onChange={(e) => setCanton(e.target.value)} maxLength={80} disabled={guardando} />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="envio-provincia">Provincia</Label>
                 <Input id="envio-provincia" value={provincia} onChange={(e) => setProvincia(e.target.value)} maxLength={80} disabled={guardando} />
               </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor="envio-cedula">Cédula</Label>
+                <Input id="envio-cedula" inputMode="numeric" value={cedula} onChange={(e) => setCedula(e.target.value)} maxLength={20} disabled={guardando} autoComplete="off" />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="envio-celular">Celular de contacto</Label>
+                <Input id="envio-celular" type="tel" inputMode="tel" value={telefonoContacto} onChange={(e) => setTelefonoContacto(e.target.value)} maxLength={20} placeholder="09…" disabled={guardando} autoComplete="off" />
+              </div>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="envio-correo">
+                Correo <span className="font-normal text-muted-foreground">(opcional)</span>
+              </Label>
+              <Input id="envio-correo" type="email" inputMode="email" value={correo} onChange={(e) => setCorreo(e.target.value)} maxLength={120} disabled={guardando} autoComplete="off" />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="envio-indicaciones">

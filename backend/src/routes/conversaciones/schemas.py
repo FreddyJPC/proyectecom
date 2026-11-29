@@ -65,6 +65,9 @@ class LeadSchema(Schema):
     referencia = fields.Str(allow_none=True)
     indicaciones_entrega = fields.Str(data_key="indicacionesEntrega", allow_none=True)
     ubicacion_compartida = fields.Str(data_key="ubicacionCompartida", allow_none=True)
+    cedula = fields.Str(allow_none=True)
+    correo = fields.Str(allow_none=True)
+    telefono_contacto = fields.Str(data_key="telefonoContacto", allow_none=True)
 
 
 class DatosEnvioInputSchema(Schema):
@@ -77,6 +80,9 @@ class DatosEnvioInputSchema(Schema):
     canton = fields.Str(allow_none=True, validate=validate.Length(max=80))
     provincia = fields.Str(allow_none=True, validate=validate.Length(max=80))
     tipo_entrega = fields.Str(data_key="tipoEntrega", allow_none=True, validate=validate.OneOf(["domicilio", "agencia"]))
+    cedula = fields.Str(allow_none=True, validate=validate.Length(max=20))
+    correo = fields.Str(allow_none=True, validate=validate.Length(max=120))
+    telefono_contacto = fields.Str(data_key="telefonoContacto", allow_none=True, validate=validate.Length(max=20))
 
 
 class VentanaGratuitaSchema(Schema):

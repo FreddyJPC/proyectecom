@@ -168,6 +168,7 @@ const convDetalle = (id) => {
       productoSku: "AUD-BT-001", productoNombre: c.productoInteres, productoVariante: "Negro", total: "34.90", metodoPago: c.estado === "esperando_pago" ? "transferencia" : "contraentrega",
       estadoPago: null, estado: c.estado === "cerrada" ? "despachado" : "en_proceso", idPedidoLocal: c.estado === "cerrada" ? 1035 : null, idPedidoRocketfy: c.estado === "cerrada" ? 884035 : null,
       id: c.id, tipoEntrega: "domicilio", agenciaIndicada: null, agenciaDefinidaEn: null, referencia: "Frente al parque, casa esquinera verde", indicacionesEntrega: null,
+      cedula: "1710034065", telefonoContacto: "0991112233", correo: null,
       ubicacionCompartida: c.id === 301 ? "https://maps.google.com/?q=-2.170998,-79.922359" : null,
       ...(envios[c.id] || {}),
     } : null,
@@ -1518,6 +1519,7 @@ const server = http.createServer((req, res) => {
         const actual = envios[m[1]] || {};
         envios[m[1]] = { ...actual, tipoEntrega: b.tipoEntrega ?? null, nombreCliente: b.nombreCliente || null, direccion: b.direccion || null, referencia: b.referencia || null,
           indicacionesEntrega: b.indicacionesEntrega || null, canton: b.canton || null, provincia: b.provincia || null,
+          cedula: b.cedula || null, telefonoContacto: b.telefonoContacto || null, correo: b.correo || null,
           agenciaDefinidaEn: b.tipoEntrega === "agencia" && b.direccion ? new Date().toISOString() : null };
         send({ status: "ok" });
       });

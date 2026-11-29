@@ -26,10 +26,14 @@ TIPOS = {
     "error_proveedor": "Falló el proveedor de envíos",
     "error_sistema": "Falló el sistema",
     "dueno_intervino": "El dueño tuvo que intervenir",
+    # Migración 040 (entrada 0.0.179): para medir si hace falta abrir el envío a domicilio y cuánto piden otros productos.
+    "pide_domicilio": "Pidió envío a domicilio u otra forma de envío",
+    "otros_productos": "Preguntó por otros productos o el catálogo",
     "otro": "Otro motivo",
 }
 TIPOS_DE_VICTORIA = (
-    "no_entendio", "sin_respuesta", "fuera_de_reglas", "pidio_asesor", "cliente_molesto", "problema_pago", "problema_entrega", "otro",
+    "no_entendio", "sin_respuesta", "fuera_de_reglas", "pidio_asesor", "cliente_molesto", "problema_pago", "problema_entrega",
+    "pide_domicilio", "otros_productos", "otro",
 )
 ORIGENES = ("victoria", "sistema", "dueno")
 ESTADOS = ("pendiente", "revisado", "resuelto", "descartado")

@@ -226,6 +226,9 @@ class ConversacionesService:
                 referencia=lead_row.get("referencia"),
                 indicaciones_entrega=lead_row.get("indicaciones_entrega"),
                 ubicacion_compartida=_enlace_ubicacion(mensajes_crudos),
+                cedula=lead_row.get("cedula"),
+                correo=lead_row.get("correo"),
+                telefono_contacto=lead_row.get("telefono_contacto"),
             )
 
         mensajes = [
@@ -539,6 +542,19 @@ class ConversacionesService:
             raise PedidoYaCerradoError("Este pedido ya se creó o lo estás gestionando tú: sus datos de envío ya no se cambian aquí.")
 
         limpios = {k: (v.strip() if isinstance(v, str) else v) or None for k, v in datos.items()}
+        # Cédula, celular y correo se revisan igual que cuando los guarda Victoria (entrada 0.0.179); vacío = se borra.
+        from src.routes.whatsapp.datos_cliente import revisar_cedula, revisar_celular, revisar_correo
+
+        for campo, revisar, etiqueta in (
+            ("cedula", revisar_cedula, "La cédula"),
+            ("telefono_contacto", revisar_celular, "El celular"),
+            ("correo", revisar_correo, "El correo"),
+        ):
+            if limpios.get(campo):
+                valor, problema = revisar(limpios[campo])
+                if problema:
+                    raise DatosEnvioInvalidosError(f"{etiqueta} no es válido: revísalo.", [])
+                limpios[campo] = valor
         if "canton" in limpios or "provincia" in limpios:
             from src.catalogs.ecuador_locations import get_catalog  # perezoso: el catálogo se carga solo si hace falta
             from src.routes.whatsapp.ubicacion import revisar_ubicacion

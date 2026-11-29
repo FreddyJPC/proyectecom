@@ -53,8 +53,8 @@ class TestVer:
     def test_al_principio_rige_el_original_y_se_ven_las_once_secciones(self):
         cuerpo = _llamar("get", "").get_json()
         assert cuerpo["usando"] == "original" and cuerpo["publicada"] is None and cuerpo["borrador"] is None
-        assert [s["id"] for s in cuerpo["secciones"]] == ["intro", "personalidad", "conversacion", "objetivo", "producto", "reglas", "herramientas", "variantes", "clasificacion", "estado", "fecha"]
-        assert cuerpo["maximoTotal"] == 18000 and cuerpo["caracteresFijos"] > 0
+        assert [s["id"] for s in cuerpo["secciones"]] == ["intro", "personalidad", "conversacion", "negocio", "objetivo", "producto", "reglas", "herramientas", "variantes", "clasificacion", "estado", "fecha"]
+        assert cuerpo["maximoTotal"] == 20000 and cuerpo["caracteresFijos"] > 0
 
         personalidad = next(s for s in cuerpo["secciones"] if s["id"] == "personalidad")
         assert personalidad["editable"] is True and personalidad["vigente"] == personalidad["original"] and personalidad["borrador"] is None

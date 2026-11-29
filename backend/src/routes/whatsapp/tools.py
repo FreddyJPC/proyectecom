@@ -76,6 +76,7 @@ from .minimos import extraer_minimo_rocketfy
 from .repository import ConversacionRepository, LeadRepository, MensajeRepository, MinimoObservadoRepository, ProductoBotRepository
 from .stock import StockChecker
 from .ubicacion_compartida import coordenadas_compartidas
+from .datos_cliente import revisar_cedula, revisar_celular, revisar_correo
 from src.routes.aprendizaje.logica import TIPOS_DE_VICTORIA
 from src.routes.aprendizaje.servicio import RegistroAprendizaje
 
@@ -182,21 +183,44 @@ HERRAMIENTAS_VICTORIA = [
                     "type": "string",
                     "description": "Referencia para encontrar la casa (frente a qué está, color, esquina…), tal como la dijo el cliente.",
                 },
-                "canton": {"type": "string"},
-                "provincia": {"type": "string"},
+                "ciudad": {
+                    "type": "string",
+                    "description": (
+                        "La ciudad del cliente tal como la dijo («Quito», «Naranjito»). El sistema la busca en la lista de "
+                        "ciudades de Rocketfy y completa la provincia solo."
+                    ),
+                },
+                "provincia": {"type": "string", "description": "Solo si el cliente la dijo o si el sistema te la pide."},
+                "cedula": {"type": "string", "description": "Número de cédula del cliente, tal como lo escribió."},
+                "telefono_contacto": {
+                    "type": "string",
+                    "description": (
+                        "Celular al que llama Servientrega. Si el cliente dice que es este mismo número de WhatsApp, pon "
+                        "«mismo»."
+                    ),
+                },
+                "correo": {"type": "string", "description": "Correo del cliente (opcional: si no tiene, no insistas)."},
             },
         },
     ),
     HerramientaLLM(
+        nombre="pedir_datos_pedido",
+        descripcion=(
+            "Te da el mensaje FIJO con todos los datos que hacen falta para el pedido (nombre, cédula, ciudad, agencia o "
+            "dirección, celular y correo), para que se lo envíes TAL CUAL al cliente en un solo mensaje. Úsala en cuanto el "
+            "cliente diga con claridad que quiere comprar (después de registrar_producto). Después solo pídele lo que falte."
+        ),
+        parametros={"type": "object", "properties": {}},
+    ),
+    HerramientaLLM(
         nombre="elegir_tipo_entrega",
         descripcion=(
-            "Registra si el cliente prefiere RETIRAR su pedido en una agencia de Servientrega o recibirlo en su DOMICILIO. "
-            "El envío va a su domicilio salvo que el cliente pida retirar en una agencia o que otra herramienta te pida "
-            "recomendarla: NO le preguntes tú «¿a domicilio o en agencia?». "
+            "Registra cómo recibe el cliente su pedido: RETIRAR en una agencia de Servientrega o en su DOMICILIO. Qué formas "
+            "de entrega se ofrecen lo dice tu información («Entrega:»): no ofrezcas otras por tu cuenta. "
             "Úsala apenas lo diga, como lo diga («mejor a mi casa», «sí, a una agencia por el centro», «la de Urdesa», o si "
             "manda un enlace, una foto o su ubicación de una agencia). Con agencia, copia en lo_que_dijo SUS palabras tal cual: "
-            "tú NO eliges, NO confirmas ni nombras ninguna agencia ni dirección; un asesor la confirma al final. Con domicilio, "
-            "pídele la dirección exacta y una referencia. Si cambia de opinión, vuelve a usarla."
+            "tú NO eliges, NO confirmas ni nombras ninguna agencia ni dirección; un asesor la confirma al final. Si pide domicilio, "
+            "la herramienta te dice qué hacer. Si cambia de opinión, vuelve a usarla."
         ),
         parametros={
             "type": "object",
@@ -568,11 +592,11 @@ def herramientas_de_victoria(enviar_fotos: bool) -> List[HerramientaLLM]:
 # Cómo ofrece Victoria el descuento por transferencia: una vez, como oportunidad y con el total que calcula el sistema. Sin
 # insistir: si el cliente prefiere pagar al recibir, se sigue con eso (el dueño quiere que la gente lo conozca, no presionarla).
 OFERTA_TRANSFERENCIA = (
-    "Es un descuento especial por el método de pago: ofrécelo tú, aunque el cliente no pregunte, en el momento en que le "
-    "preguntes cómo va a pagar, con entusiasmo y UNA sola vez. Dilo con tus palabras, por ejemplo: «Por el momento tenemos un "
-    "descuento especial si paga por transferencia: en vez de pagar al recibir, le quedaría en $X. ¿Le interesa llevarlo así o "
-    "prefiere pagar al recibir?». Usa el total exacto que te dé el sistema (si pide más de una unidad, el total de registrar_producto). "
-    "Si prefiere pagar al recibir, sigue con eso sin volver a mencionar el descuento ni insistir."
+    "Dilo desde que presentas el producto, en la misma frase del precio de pagar al recibir, con tus palabras (por ejemplo: "
+    "«está en $X con envío gratis pagando al recibir, o en $Y si paga por adelantado por transferencia»). Así el cliente lo "
+    "sabe aunque no siga conversando (decisión de Freddy, entrada 0.0.179). Al preguntar cómo va a pagar, recuérdalo UNA vez "
+    "como opción. Usa el total exacto que te dé el sistema (si pide más de una unidad, el total de registrar_producto). Si "
+    "prefiere pagar al recibir, sigue con eso sin volver a mencionarlo ni insistir."
 )
 
 class HerramientasVictoria:
@@ -646,6 +670,7 @@ class HerramientasVictoria:
             # Nombre anterior (antes de 0.0.140): por si una conversación en curso o unas instrucciones viejas lo usan.
             "escalar_a_humano": self._handle_pasar_a_asesor,
             "elegir_tipo_entrega": self._handle_elegir_tipo_entrega,
+            "pedir_datos_pedido": self._handle_pedir_datos_pedido,
             "clasificar_lead": self._handle_clasificar_lead,
             "no_contactar": self._handle_no_contactar,
             "enviar_foto_producto": self._handle_enviar_foto_producto,
@@ -702,7 +727,8 @@ class HerramientasVictoria:
         nombre = entrada.get("nombre_cliente")
         direccion = entrada.get("direccion")
         referencia = (entrada.get("referencia") or "").strip() or None
-        canton = entrada.get("canton")
+        # «ciudad» es lo que se le pide al cliente (como en el panel de Rocketfy); «canton» se acepta por compatibilidad.
+        canton = entrada.get("ciudad") or entrada.get("canton")
         provincia = entrada.get("provincia")
         if referencia:
             self._leads.actualizar_referencia(lead_id, referencia[:300])
@@ -712,23 +738,47 @@ class HerramientasVictoria:
         else:
             nota_ubicacion = ""
 
+        cedula, correo, telefono, problemas = self._datos_del_pedido(lead_id, entrada)
         self._leads.actualizar_datos_cliente(
-            lead_id, nombre_cliente=nombre, direccion=direccion, canton=canton, provincia=provincia
+            lead_id, nombre_cliente=nombre, direccion=direccion, canton=canton, provincia=provincia,
+            cedula=cedula, correo=correo, telefono_contacto=telefono,
         )
-        guardado_algo = any([nombre, direccion, canton, provincia, referencia])
+        guardado_algo = any([nombre, direccion, canton, provincia, referencia, cedula, correo, telefono])
+        extra = (" " + " ".join(problemas)) if problemas else ""
         if (canton or provincia) and not aviso_ubicacion:
             aviso = self._revalidar_entrega_elegida(lead_id)
             if aviso:
-                return f"Datos guardados correctamente. {aviso}"
+                return f"Datos guardados correctamente. {aviso}{extra}"
             sugerencia = self._sugerir_agencia(lead_id)
             if sugerencia:
-                return f"Datos guardados correctamente{'. ' + nota_ubicacion if nota_ubicacion else '.'} {sugerencia}"
+                return f"Datos guardados correctamente{'. ' + nota_ubicacion if nota_ubicacion else '.'} {sugerencia}{extra}"
         if nota_ubicacion:
-            return f"Datos guardados correctamente. {nota_ubicacion}"
+            return f"Datos guardados correctamente. {nota_ubicacion}{extra}"
         if aviso_ubicacion:
             base = "Datos guardados, pero con un detalle en la ubicación." if guardado_algo else "No se guardó la ubicación."
-            return f"{base} {aviso_ubicacion}"
-        return "Datos guardados correctamente."
+            return f"{base} {aviso_ubicacion}{extra}"
+        if problemas and not guardado_algo:
+            return "No se guardó nada." + extra
+        return "Datos guardados correctamente." + extra
+
+    def _datos_del_pedido(self, lead_id: int, entrada: dict):
+        """Cédula, correo y celular de contacto (entrada 0.0.179), revisados: lo que no cuadra NO se guarda y se le dice a Victoria
+        que lo vuelva a pedir. «mismo» como celular = el número de WhatsApp de la conversación."""
+        problemas = []
+        cedula = correo = telefono = None
+        if (entrada.get("cedula") or "").strip():
+            cedula, problema = revisar_cedula(entrada["cedula"])
+            problemas += [problema] if problema else []
+        if (entrada.get("correo") or "").strip():
+            correo, problema = revisar_correo(entrada["correo"])
+            problemas += [problema] if problema else []
+        crudo = (entrada.get("telefono_contacto") or "").strip()
+        if crudo:
+            if _normalizar_texto(crudo) in ("mismo", "el mismo", "este mismo", "este", "este numero", "el mismo numero"):
+                crudo = (self._leads.obtener_por_id(lead_id) or {}).get("telefono") or ""
+            telefono, problema = revisar_celular(crudo)
+            problemas += [problema] if problema else []
+        return cedula, correo, telefono, problemas
 
     def _ubicacion_a_guardar(self, lead_id: int, canton, provincia):
         """Revisa el cantón y la provincia contra el catálogo de entregas ANTES de guardarlos (ver `ubicacion.py`).
@@ -776,13 +826,27 @@ class HerramientasVictoria:
         producto = self._productos.obtener_por_sku(lead["producto_sku"])
         return not es_de_cierre_manual(producto)
 
+    @staticmethod
+    def _modo_entrega() -> str:
+        """solo_agencia | agencia_recomendada | solo_domicilio (parámetro `entrega.modo`, entrada 0.0.179)."""
+        return str(parametros.valor("entrega.modo") or "solo_agencia")
+
     def _sugerir_agencia(self, lead_id: int) -> str:
-        """Cuando ya se sabe la ciudad y nadie eligió todavía cómo recibir: recomendar la agencia UNA vez (si está encendido)."""
-        if not parametros.valor("entrega.ofrecer_agencia"):
+        """Cuando ya se sabe la ciudad y nadie eligió todavía cómo recibir: según el modo, preguntar a qué agencia se envía
+        (solo agencia) o recomendarla UNA vez (agencia recomendada)."""
+        modo = self._modo_entrega()
+        if modo == "solo_domicilio":
             return ""
         lead = self._leads.obtener_por_id(lead_id) or {}
         if lead.get("tipo_entrega") or not lead.get("canton") or not self._va_por_rocketfy(lead):
             return ""
+        if modo == "solo_agencia":
+            return (
+                "Ahora, con tus palabras y en el mismo tono de la conversación, dile que enviamos a todo el país por Servientrega "
+                "y pregúntale a qué agencia de Servientrega de su ciudad le gustaría que se lo enviemos. Idea a transmitir: "
+                f"«{parametros.valor('entrega.texto_preguntar_agencia')}». Cuando responda, usa elegir_tipo_entrega con tipo "
+                "agencia y copia lo que dijo. No le preguntes por su domicilio."
+            )
         return (
             "Ahora recomiéndale, una sola vez y con tus palabras, que el envío llegue a una agencia de Servientrega. Idea a "
             f"transmitir: «{parametros.valor('entrega.texto_ofrecer_agencia')}». Cuando responda, usa elegir_tipo_entrega "
@@ -798,6 +862,15 @@ class HerramientasVictoria:
             return (
                 "Este producto tiene sus propias opciones de entrega (no va por Servientrega): sigue lo que dice su ficha "
                 "(registrar_entrega o solicitar_gestion)."
+            )
+        if tipo == "domicilio" and self._modo_entrega() == "solo_agencia":
+            # Decisión de Freddy (2026-11-29): un solo camino. Si el cliente insiste, lo decide el dueño (y queda medido).
+            return (
+                "No se anotó: por ahora los envíos van a una agencia de Servientrega (envío gratis). Explícaselo UNA vez, con "
+                "amabilidad y una razón (lo retira con su cédula, a la hora que le quede mejor, sin depender de que el repartidor "
+                "lo encuentre en casa) y pregúntale qué agencia o sector de su ciudad le queda mejor. Si insiste en recibirlo en su "
+                "casa o pide otra forma de envío, o si en su ciudad no hay agencia, usa pasar_a_asesor con tipo pide_domicilio: "
+                "nunca le digas que no se puede."
             )
         if tipo == "domicilio":
             self._leads.actualizar_tipo_entrega(lead_id, "domicilio", None)
@@ -818,6 +891,32 @@ class HerramientasVictoria:
         if faltan:
             return f"{base} Mientras tanto sigue con lo que falta: {', '.join(faltan)}. Cuando tengas todo, usa mostrar_resumen_para_confirmar."
         return f"{base} Ya están los demás datos: usa mostrar_resumen_para_confirmar."
+
+    def _handle_pedir_datos_pedido(self, lead_id: int, conversacion_id: int, entrada: dict) -> str:
+        """El mensaje fijo con todos los datos del pedido (pedido de Freddy, entrada 0.0.179): lo escribe el dueño en Parámetros,
+        no la IA, y se manda una sola vez. Después Victoria solo pide lo que falte."""
+        lead = self._leads.obtener_por_id(lead_id) or {}
+        if not lead.get("producto_sku"):
+            return "Primero registra el producto con registrar_producto (solo si el cliente dijo con claridad que quiere comprar)."
+        producto = self._productos.obtener_por_sku(lead["producto_sku"])
+        if es_de_cierre_manual(producto):
+            return "Este producto lo gestiona el dueño: sigue lo que dice su ficha (registrar_entrega o solicitar_gestion)."
+        if lead.get("datos_solicitados_en"):
+            faltan = datos_que_faltan(lead, producto, self._modo_entrega())
+            if not faltan:
+                return "Ya le pediste sus datos y están completos: sigue con el pago o con mostrar_resumen_para_confirmar."
+            return f"Ya le enviaste el mensaje con los datos: no lo repitas. Pídele solo lo que falta: {', '.join(faltan)}."
+        domicilio = lead.get("tipo_entrega") == "domicilio" or (
+            not lead.get("tipo_entrega") and self._modo_entrega() == "solo_domicilio"
+        )
+        clave = "entrega.texto_pedir_datos_domicilio" if domicilio else "entrega.texto_pedir_datos_agencia"
+        self._leads.marcar_datos_solicitados(lead_id)
+        return (
+            "Envíale al cliente este mensaje TAL CUAL, con sus marcas ✅ (es un texto del dueño: la regla de no usar emojis es "
+            "solo para lo que redactas tú). Antes puedes poner una frase corta tuya únicamente si hace falta responder algo que "
+            "preguntó. Cuando conteste, guarda lo que dio con guardar_datos_cliente (la agencia, con elegir_tipo_entrega) y "
+            "pídele solo lo que falte.\n\n" + str(parametros.valor(clave))
+        )
 
     def _agencia_pendiente(self, lead: dict, conversacion_id: int) -> Optional[str]:
         """Retiro en agencia sin la agencia definida por el dueño: con los demás datos completos, el CÓDIGO pasa la conversación
@@ -1020,6 +1119,8 @@ class HerramientasVictoria:
         )
         self._leads.guardar_precios(lead_id, self._cotizador.campos(cotizacion, lineas, Regateo()))
         pistas = self._pistas_de_precio(cotizacion, producto_real, cantidad, lead.get("metodo_pago"))
+        if not lead.get("datos_solicitados_en") and not es_de_cierre_manual(producto_real):
+            pistas += " Si todavía no se los pediste, usa pedir_datos_pedido para pedirle todos sus datos en un solo mensaje."
         if len(lineas) > 1:
             return (
                 "Pedido actualizado:\n" + describir_cotizacion(cotizacion) + "\nEse es el monto exacto que debes comunicarle al "
@@ -1248,9 +1349,14 @@ class HerramientasVictoria:
     def _handle_mostrar_resumen_para_confirmar(self, lead_id: int, conversacion_id: int, entrada: dict) -> str:
         lead = self._leads.obtener_por_id(lead_id) or {}
         producto = self._productos.obtener_por_sku(lead["producto_sku"]) if lead.get("producto_sku") else None
-        faltan = datos_que_faltan(lead, producto)
-        if not faltan and parametros.valor("entrega.ofrecer_agencia") and not lead.get("tipo_entrega") and self._va_por_rocketfy(lead):
-            faltan = ["si prefiere retirar en una agencia de Servientrega o recibir en su domicilio (usa elegir_tipo_entrega)"]
+        modo = self._modo_entrega()
+        faltan = datos_que_faltan(lead, producto, modo)
+        if not faltan and modo != "solo_domicilio" and not lead.get("tipo_entrega") and self._va_por_rocketfy(lead):
+            faltan = [
+                "la agencia de Servientrega donde lo retira (usa elegir_tipo_entrega)"
+                if modo == "solo_agencia"
+                else "si prefiere retirar en una agencia de Servientrega o recibir en su domicilio (usa elegir_tipo_entrega)"
+            ]
         if faltan:
             return f"Todavía no se puede mostrar el resumen: falta {', '.join(faltan)}. Pídeselo al cliente primero."
         pendiente = self._agencia_pendiente(lead, conversacion_id)
@@ -1363,7 +1469,9 @@ class HerramientasVictoria:
         dto = CrearPedidoInputDTO(
             id_local=int(time.time()),
             nombre_cliente=lead["nombre_cliente"],
-            telefono=_telefono_formato_rocketfy(lead["telefono"]),
+            # El celular que dio el cliente para que lo llame Servientrega; si no dio otro, el de WhatsApp (entrada 0.0.179).
+            telefono=_telefono_formato_rocketfy("593" + lead["telefono_contacto"][1:] if lead.get("telefono_contacto") else lead["telefono"]),
+            email=lead.get("correo") or None,
             direccion=lead["direccion"],
             canton=lead["canton"],
             provincia=lead["provincia"],
@@ -2182,10 +2290,13 @@ class HerramientasVictoria:
             logger.exception("No se pudo guardar el mínimo observado de Rocketfy (no afecta el escalado)")
 
     def _indicaciones_para_rocketfy(self, lead: dict) -> str:
-        """Las indicaciones que escribió el dueño; si es retiro en agencia y no escribió nada, el texto de agencia por defecto."""
+        """Las indicaciones que escribió el dueño; si es retiro en agencia y no escribió nada, el texto de agencia por defecto.
+        La cédula va aquí porque Rocketfy no tiene campo para ella (pendiente #90) y se necesita para retirar en la agencia."""
         texto = (lead.get("indicaciones_entrega") or "").strip()
         if not texto and lead.get("tipo_entrega") == "agencia":
             texto = str(parametros.valor("entrega.indicaciones_agencia") or "").strip()
+        if lead.get("cedula") and lead["cedula"] not in texto:
+            texto = f"{texto} Cédula del cliente: {lead['cedula']}.".strip()
         return texto[:500]
 
     def _coordenadas_para_rocketfy(self, lead: dict, conversacion_id: int) -> dict:

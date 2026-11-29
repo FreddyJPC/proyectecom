@@ -508,12 +508,18 @@ class VictoriaConversationService:
     @staticmethod
     def _formatear_contexto_lead(lead: dict, producto: Optional[dict] = None) -> str:
         agencia = lead.get("tipo_entrega") == "agencia"
+        propio = es_de_cierre_manual(producto)
+        modo = str(parametros.valor("entrega.modo") or "solo_agencia")
+        # En «Solo agencia» la dirección de la casa no se pide: la de la agencia la escribe el asesor.
+        sin_direccion = agencia or (not propio and not lead.get("tipo_entrega") and modo == "solo_agencia")
         campos = {
             "Nombre": lead.get("nombre_cliente"),
             # Con retiro en agencia la dirección la define un asesor: no es un dato que falte pedirle al cliente.
-            **({} if agencia else {"Dirección": lead.get("direccion")}),
-            "Cantón": lead.get("canton"),
+            **({} if sin_direccion else {"Dirección": lead.get("direccion")}),
+            "Ciudad": lead.get("canton"),
             "Provincia": lead.get("provincia"),
+            # Entrada 0.0.179: para retirar en la agencia y para que Servientrega llame (un producto propio no los necesita).
+            **({} if propio else {"Cédula": lead.get("cedula"), "Celular de contacto": lead.get("telefono_contacto")}),
             "Producto": lead.get("producto_nombre"),
             "Método de pago": lead.get("metodo_pago"),
         }
@@ -522,8 +528,23 @@ class VictoriaConversationService:
             campos["Entrega"] = lead.get("entrega_nombre")
         conocidos = [f"{etiqueta}: {valor}" for etiqueta, valor in campos.items() if valor]
         faltantes = [etiqueta for etiqueta, valor in campos.items() if not valor]
+        if lead.get("correo"):
+            conocidos.append(f"Correo: {lead['correo']}")
 
         partes = []
+        if not lead.get("tipo_entrega") and not propio:
+            partes.append(
+                {
+                    "solo_agencia": (
+                        "Entrega: enviamos a todo el país por Servientrega, SOLO a una agencia de Servientrega de la ciudad del "
+                        "cliente (envío gratis). No le pidas la dirección de su casa ni le ofrezcas domicilio: cuando sepas su "
+                        "ciudad, pregúntale a qué agencia se lo enviamos."
+                    ),
+                    "agencia_recomendada": (
+                        "Entrega: puede retirar en una agencia de Servientrega (recomendado) o recibir en su domicilio."
+                    ),
+                }.get(modo, "Entrega: a domicilio; habla de agencias solo si el cliente pide retirar en una.")
+            )
         if agencia:
             if lead.get("agencia_definida_en"):
                 partes.append(

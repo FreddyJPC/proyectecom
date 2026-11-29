@@ -67,7 +67,7 @@ class AprendizajeFalso:
 
 @pytest.fixture
 def con_parametros(monkeypatch):
-    valores = {"entrega.ofrecer_agencia": True, "bot.confirmar_datos_antes_de_cerrar": True}
+    valores = {"entrega.modo": "agencia_recomendada", "bot.confirmar_datos_antes_de_cerrar": True}
     real = parametros.valor
     monkeypatch.setattr(parametros, "valor", lambda clave: valores[clave] if clave in valores else real(clave))
     return valores
@@ -99,10 +99,18 @@ class TestElegirTipoEntrega:
         assert leads.leads[1]["tipo_entrega"] == "agencia" and leads.leads[1]["agencia_indicada"] == "una por el centro"
         assert "No nombres" in respuesta and "mostrar_resumen_para_confirmar" in respuesta
 
-    def test_domicilio_pide_direccion_y_referencia(self):
+    def test_domicilio_pide_direccion_y_referencia(self, con_parametros):
         leads = LeadsConEntrega({1: dict(LEAD_COMPLETO_CONTRAENTREGA, direccion=None)})
         respuesta = _usar(_herramientas(leads), "elegir_tipo_entrega", tipo="domicilio")
         assert leads.leads[1]["tipo_entrega"] == "domicilio" and "referencia" in respuesta
+
+    def test_en_solo_agencia_el_domicilio_no_se_anota_y_si_insiste_pasa_al_asesor(self, con_parametros):
+        # Decisión de Freddy (2026-11-29): un solo camino; quien insiste en su casa lo decide el dueño (y queda medido).
+        con_parametros["entrega.modo"] = "solo_agencia"
+        leads = LeadsConEntrega({1: dict(LEAD_COMPLETO_CONTRAENTREGA, direccion=None)})
+        respuesta = _usar(_herramientas(leads), "elegir_tipo_entrega", tipo="domicilio")
+        assert "tipo_entrega" not in leads.leads[1]
+        assert "agencia de Servientrega" in respuesta and "pide_domicilio" in respuesta and "UNA vez" in respuesta
 
     def test_un_producto_propio_no_usa_la_agencia(self):
         productos = FakeProductoBotRepository({"DEMO-1": _producto(proveedor_cierre=CIERRE_MANUAL)})
@@ -156,7 +164,7 @@ class TestAgenciaPorDefinir:
         assert "agencia" in respuesta and "elegir_tipo_entrega" in respuesta
 
     def test_apagada_el_resumen_sale_como_siempre(self, con_parametros):
-        con_parametros["entrega.ofrecer_agencia"] = False
+        con_parametros["entrega.modo"] = "solo_domicilio"
         respuesta = _usar(_herramientas(LeadsConEntrega({1: dict(LEAD_COMPLETO_CONTRAENTREGA)})), "mostrar_resumen_para_confirmar")
         assert "• Dirección: Av. Siempre Viva 123" in respuesta
 
@@ -186,7 +194,7 @@ class TestPedidoARocketfy:
         mensajes = MensajesFalsos([{"rol": "cliente", "tipo": "ubicacion", "contenido": "[Ubicación compartida — https://maps.google.com/?q=-2.17,-79.92]"}])
         _usar(_herramientas(LeadsConEntrega({1: lead}), mensajes=mensajes), "cerrar_venta")
         enviado = json.loads(responses.calls[0].request.body)
-        assert enviado["address_2"] == "frente al parque" and enviado["carrier_observations"] == "Llamar antes"
+        assert enviado["address_2"] == "frente al parque" and enviado["carrier_observations"] == "Llamar antes Cédula del cliente: 1710034065."
         assert enviado["latitude"] == -2.17 and enviado["longitude"] == -79.92
 
     @responses.activate
@@ -259,10 +267,11 @@ class TestNoPreguntaDomicilioOAgencia:
 
         from src.routes.whatsapp.tools import HERRAMIENTAS_VICTORIA as HERRAMIENTAS
 
+        # Desde la entrada 0.0.179 lo que se ofrece lo decide el modo de entrega (parámetro), que llega en «Entrega:».
         herramienta = next(h for h in HERRAMIENTAS if h.nombre == "elegir_tipo_entrega")
-        assert "NO le preguntes tú «¿a domicilio o en agencia?»" in herramienta.descripcion
+        assert "no ofrezcas otras por tu cuenta" in herramienta.descripcion
         prompt = (Path(__file__).parents[4] / "src/routes/whatsapp/victoria_system_prompt.txt").read_text(encoding="utf-8")
-        assert "no le preguntes «¿a domicilio o\n  en agencia?»" in prompt
+        assert "No\n  ofrezcas otra forma de entrega por tu cuenta." in prompt
 
 
 class TestPromocionesSeBuscanEnLaFicha:

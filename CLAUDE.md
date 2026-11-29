@@ -77,7 +77,10 @@ Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
 - **Victoria (ADR-018):** es parte del equipo; nunca dice que es un bot ni «le paso con un humano»: dice «un asesor» (si el cliente pregunta en
   serio si es una persona o un sistema, no lo niega). Solo habla del negocio. Toda salida a un asesor va por `pasar_a_asesor` (con `tipo` y
   `motivo`) y queda en `victoria_aprendizaje`; anotar nunca frena una venta. Victoria **nunca nombra ni confirma una agencia de Servientrega**:
-  la define el dueño en «Datos de envío».
+  la define el dueño en «Datos de envío». **Entrega (entrada 0.0.179):** el modo lo decide el parámetro `entrega.modo` (de fábrica «Solo
+  agencia»: Victoria pregunta a qué agencia y, si insisten en domicilio, pasa al asesor con tipo `pide_domicilio`); los datos del pedido se piden
+  con el mensaje FIJO de Parámetros (`pedir_datos_pedido`), la cédula y el celular son obligatorios y el correo opcional; al cliente se le dice
+  «ciudad», nunca «cantón».
 
 - **Inmuebles (ADR-019):** las conversaciones de propiedades las atiende un asistente APARTE de Victoria
   (`routes/inmuebles/`): informa y anota visitas, nunca vende, negocia ni confirma una visita (la confirma el dueño en la
@@ -123,7 +126,7 @@ PostgreSQL 16 (`/usr/lib/postgresql/16/bin`):
    `WHATSAPP_WEBHOOK_VERIFY_TOKEN=token-secreto-de-prueba`, y
    `SUPABASE_DB_URL=postgresql://postgres@localhost:5433/postgres`.
 4. `python tools/apply_migrations.py` y luego `python -m pytest -q`
-   desde `backend/`. Estado actual: **2775 tests pasando**.
+   desde `backend/`. Estado actual: **2822 tests pasando**.
 
 **Interfaz (frontend)** — sistema de diseño definido en ADR-009
 - Colores y estados **solo con tokens** de `src/app/globals.css` (`bg-primary`,

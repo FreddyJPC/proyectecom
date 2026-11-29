@@ -171,7 +171,8 @@ export function ParametroFila({ parametro: p, onCambiado }: { parametro: Paramet
             </Label>
             <Textarea
               id={idControl}
-              rows={3}
+              // Un texto de varias líneas (como el mensaje para pedir los datos del pedido) se ve completo, hasta 10 líneas.
+              rows={Math.min(10, Math.max(3, String(borrador).split("\n").length))}
               value={String(borrador)}
               onChange={(e) => setBorrador(e.target.value)}
               onBlur={() => setTocado(true)}

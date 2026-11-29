@@ -1842,3 +1842,28 @@ Hay dos formas de mandarle una foto al cliente por WhatsApp:
   usa con una foto que el dueño elige de su teléfono o computadora: así **no queda publicada** en ningún enlace abierto (puede ser una guía
   de envío o un comprobante con datos del cliente). Meta la guarda unos 30 días; mientras tanto se ve en el chat (se baja de Meta al
   pulsar «Ver la foto», igual que las fotos que manda el cliente).
+
+## 63. Modo de entrega y mensaje fijo para pedir los datos (entrada 0.0.179)
+
+**Qué es.** Dos parámetros nuevos del grupo «Entregas» (Control → Parámetros):
+
+- **Cómo se entregan los pedidos** (`entrega.modo`): *Solo agencia* (el de fábrica, decidido por Freddy el 2026-11-29),
+  *Agencia recomendada* o *Solo domicilio*. En *Solo agencia*, cuando Victoria sabe la ciudad del cliente le dice que enviamos
+  a todo el país por Servientrega y le pregunta a qué agencia se lo enviamos; nunca le pide la dirección de su casa. Si el
+  cliente insiste en recibirlo en su casa u otra forma de envío, Victoria pasa la conversación al dueño con el motivo «Pidió
+  envío a domicilio u otra forma de envío», que queda en «Aprendizaje de Victoria» para **medir** si conviene abrir el
+  domicilio.
+- **Mensaje para pedir los datos del pedido** (`entrega.texto_pedir_datos_agencia` y `..._domicilio`): un texto FIJO, escrito
+  por el dueño (con sus ✅), que Victoria manda tal cual en cuanto el cliente dice que quiere comprar. Pide nombre, cédula,
+  ciudad, agencia (o dirección), celular de contacto y correo (opcional). Después Victoria solo pide lo que falte.
+
+**Por qué un texto fijo y no que lo redacte la IA.** Lo que se le pide al cliente tiene que ser siempre lo mismo y completo:
+un texto guardado no olvida un dato ni lo pide de tres formas distintas, y el dueño lo cambia sin tocar código (ADR-011).
+
+**Los datos nuevos se revisan.** La cédula ecuatoriana tiene un dígito verificador (algoritmo público del Registro Civil):
+con un dígito cambiado no se guarda y Victoria la vuelve a pedir. El celular se guarda como 09XXXXXXXX aunque lo escriban
+con +593, espacios o guiones; «mismo» quiere decir el número de WhatsApp. Rocketfy no tiene campo para la cédula: va al
+final de las indicaciones al repartidor. El correo sí tiene campo (`email`).
+
+**Ciudad, no cantón.** Al cliente se le pide la ciudad (como en el panel de Rocketfy). El sistema la busca en la lista de
+ciudades de Rocketfy y completa la provincia; solo pregunta la provincia si el nombre existe en dos.

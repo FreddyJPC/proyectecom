@@ -72,6 +72,10 @@ export type LeadConversacion = {
   indicacionesEntrega?: string | null;
   /** Enlace al mapa si el cliente compartió su ubicación 📍. */
   ubicacionCompartida?: string | null;
+  /** Datos del pedido que Victoria pide en un solo mensaje (entrada 0.0.179). El correo es opcional. */
+  cedula?: string | null;
+  correo?: string | null;
+  telefonoContacto?: string | null;
 };
 
 export type MensajeConversacion = {

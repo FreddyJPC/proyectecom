@@ -213,7 +213,20 @@ function PanelDatos({
               </a>
             ) : null}
           </Dato>
-          <Dato label="Cantón y provincia">{[lead?.canton, lead?.provincia].filter(Boolean).join(", ")}</Dato>
+          <Dato label="Ciudad y provincia">{[lead?.canton, lead?.provincia].filter(Boolean).join(", ")}</Dato>
+          {!esInmuebles && (
+            <>
+              <Dato label="Cédula">{lead?.cedula ? <span className="tabular">{lead.cedula}</span> : undefined}</Dato>
+              <Dato label="Celular de contacto">
+                {lead?.telefonoContacto ? (
+                  <a href={`tel:${lead.telefonoContacto}`} className="tabular text-primary underline-offset-2 hover:underline">
+                    {lead.telefonoContacto}
+                  </a>
+                ) : undefined}
+              </Dato>
+              {lead?.correo && <Dato label="Correo">{lead.correo}</Dato>}
+            </>
+          )}
         </dl>
       </section>
 

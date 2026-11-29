@@ -225,14 +225,23 @@ class LeadsEnMemoria:
     def obtener_por_conversacion(self, conversacion_id: int) -> Dict[str, Any]:
         return dict(self.lead)
 
-    def actualizar_datos_cliente(self, lead_id, nombre_cliente=None, direccion=None, canton=None, provincia=None) -> None:
+    def actualizar_datos_cliente(
+        self, lead_id, nombre_cliente=None, direccion=None, canton=None, provincia=None, cedula=None, correo=None,
+        telefono_contacto=None,
+    ) -> None:
         # Mismo criterio que el UPDATE real (`coalesce`): lo que no llega no se borra; y cambiar un dato obliga a confirmar otra vez.
-        nuevos = dict(nombre_cliente=nombre_cliente, direccion=direccion, canton=canton, provincia=provincia)
+        nuevos = dict(
+            nombre_cliente=nombre_cliente, direccion=direccion, canton=canton, provincia=provincia, cedula=cedula, correo=correo,
+            telefono_contacto=telefono_contacto,
+        )
         if self._cambiaron(**nuevos):
             self._reiniciar_confirmacion()
         for campo, valor in nuevos.items():
             if valor is not None:
                 self.lead[campo] = valor
+
+    def marcar_datos_solicitados(self, lead_id) -> None:
+        self.lead["datos_solicitados_en"] = datetime.now(timezone.utc)
 
     def actualizar_producto(self, lead_id, producto_sku, producto_nombre, total, variante=None, cantidad=1) -> None:
         # Igual que el UPDATE real: `total` es el subtotal y cambiar de producto borra la entrega elegida.
