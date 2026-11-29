@@ -25,7 +25,8 @@ def _filas(cur) -> List[Dict[str, Any]]:
 # Quién puede recibir un seguimiento (lo común a las dos formas de escribir): un lead abierto y con interés, de una persona que
 # no pidió que la dejen en paz, en una conversación que atiende Victoria (no el dueño), por un canal con envío de plantillas,
 # donde la última palabra fue NUESTRA (la pelota está en la cancha del cliente) y a quien aún no se le escribió este tipo de
-# mensaje. «Con interés» = ya sabemos qué producto quiere: alguien que solo dijo «hola» no recibe nada.
+# mensaje. «Con interés» = ya sabemos qué producto quiere (lo registró o llegó por un anuncio de ese producto): alguien que
+# solo dijo «hola» no recibe nada.
 _CANDIDATOS = """
     select l.id as lead_id, l.contacto_id, l.conversacion_id, l.temperatura, c.canal, c.id_externo,
            ct.nombre, ct.telefono, mc.ultimo as ultimo_cliente_en
@@ -40,7 +41,15 @@ _CANDIDATOS = """
     ) mc on mc.ultimo is not null
     where l.temperatura in ('caliente', 'tibio')
       and l.estado not in ('despachado', 'por_gestionar', 'cancelado')
-      and (l.producto_sku is not null or l.producto_nombre is not null)
+      and (
+          l.producto_sku is not null or l.producto_nombre is not null
+          -- Pendiente #91 (entrada 0.0.179): quien llegó por un anuncio vinculado a un producto YA sabemos qué quiere, aunque
+          -- Victoria no haya registrado el producto (desde 0.0.167 no lo hace con el mensaje que viene escrito del anuncio).
+          or exists (
+              select 1 from conversacion_anuncios a join anuncios_productos ap on ap.id_anuncio = a.id_anuncio
+              where a.conversacion_id = l.conversacion_id
+          )
+      )
       and not ct.no_contactar
       and c.canal = any(%(canales)s)
       and c.estado in ('activa', 'esperando_pago')

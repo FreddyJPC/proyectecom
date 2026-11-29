@@ -35,9 +35,9 @@ logger = logging.getLogger(__name__)
 
 RUTA_ORIGINAL = Path(__file__).resolve().parent / "victoria_system_prompt.txt"
 
-# Largo máximo del prompt completo ya armado (el original, con las secciones atadas al código, ronda los 13.300 caracteres desde la
-# entrada 0.0.140; se deja margen para que el dueño amplíe las secciones editables).
-MAXIMO_TOTAL = 18000
+# Largo máximo del prompt completo ya armado (el original ronda los 18.100 caracteres desde la entrada 0.0.179, con la sección «Sobre
+# AzoShop»; se deja margen para que el dueño amplíe las secciones editables).
+MAXIMO_TOTAL = 20000
 # Clave de los errores que no son de una sección en particular.
 GENERAL = "_general"
 
@@ -69,6 +69,12 @@ SECCIONES = (
         "conversacion", "Cómo llevas la conversación", "Cómo lleva la conversación",
         "El ritmo de la charla: dar la información de a poco, qué hacer con el mensaje que ya viene escrito desde el anuncio y "
         "cuándo recién pedir los datos del pedido (entrada 0.0.167).", True, 2500,
+    ),
+    Seccion(
+        "negocio", "Sobre AzoShop (respuestas que ya sabes)", "Sobre AzoShop",
+        "Lo que Victoria responde sola sobre la tienda: dónde estamos y desde dónde enviamos, el pago al recibir para dar "
+        "confianza, qué hacer si cuentan una mala experiencia en otra tienda y si piden otros productos o un catálogo "
+        "(entrada 0.0.179).", True, 2000,
     ),
     Seccion(
         "objetivo", "Tu objetivo", "Objetivo y proceso de venta",

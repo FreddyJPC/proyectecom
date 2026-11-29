@@ -189,7 +189,7 @@ GRUPOS: Tuple[Grupo, ...] = (
     Grupo(
         "entrega",
         "Entregas",
-        "Cómo recibe el cliente su pedido: en su domicilio o retirándolo en una agencia de Servientrega.",
+        "Cómo recibe el cliente su pedido (retiro en agencia de Servientrega o domicilio) y el mensaje con el que se le piden sus datos.",
     ),
     Grupo(
         "inmuebles",
@@ -989,25 +989,90 @@ CATALOGO: Tuple[Parametro, ...] = (
     ),
     # ------------------------------------------------------------ Entregas (entrada 0.0.140)
     Parametro(
-        clave="entrega.ofrecer_agencia",
+        clave="entrega.modo",
         grupo="entrega",
-        nombre="Recomendar el retiro en agencia de Servientrega",
+        nombre="Cómo se entregan los pedidos",
         para_que_sirve=(
-            "Cuando Victoria ya sabe la ciudad del cliente, le recomienda UNA vez que el pedido llegue a una agencia de Servientrega "
-            "(lo retira con su cédula, a su hora). Si prefiere su casa, se respeta. Si acepta, Victoria anota lo que dijo y, cuando "
-            "tiene los demás datos, te pasa la conversación: tú escribes la agencia en «Datos de envío» y pulsas «Que Victoria "
-            "continúe». Victoria nunca elige ni nombra una agencia. Solo para productos que van por Rocketfy."
+            "Qué formas de entrega ofrece Victoria en los productos que van por Rocketfy (Servientrega). «Solo agencia»: cuando "
+            "sabe la ciudad, pregunta a qué agencia de Servientrega se lo enviamos; si el cliente insiste en su casa u otra forma "
+            "de envío, te pasa la conversación (queda en «Aprendizaje» como «Pidió envío a domicilio», para medir). En los dos "
+            "modos con agencia, tú confirmas la agencia exacta en «Datos de envío» y armas el pedido. Victoria nunca elige ni "
+            "nombra una agencia."
         ),
-        tipo=TIPO_BOOLEANO,
-        defecto=False,
+        tipo=TIPO_OPCION,
+        # Decisión de Freddy del 2026-11-29 (entrada 0.0.179), tras la primera prueba con anuncios: un solo camino, el que mejor
+        # se controla; si muchos clientes piden domicilio, se pasa a «Agencia recomendada».
+        defecto="solo_agencia",
+        opciones=(
+            Opcion("solo_agencia", "Solo agencia (recomendado)", "Retiro en una agencia de Servientrega; domicilio, solo contigo."),
+            Opcion("agencia_recomendada", "Agencia recomendada", "Ofrece las dos y recomienda la agencia una vez."),
+            Opcion("solo_domicilio", "Solo domicilio", "Todo va a la casa del cliente; agencia solo si él la pide."),
+        ),
         aplica=APLICA_SIGUIENTE_MENSAJE,
         sensible=True,
-        aviso="Antes de encenderlo, haz un pedido de prueba con la dirección de una agencia y pregunta a Rocketfy si así basta.",
+    ),
+    Parametro(
+        clave="entrega.texto_preguntar_agencia",
+        grupo="entrega",
+        nombre="Idea para preguntar la agencia (modo «Solo agencia»)",
+        para_que_sirve=(
+            "Lo que Victoria transmite cuando ya sabe la ciudad del cliente. Es una guía: ella lo dice con sus palabras, en el "
+            "momento natural de la conversación."
+        ),
+        tipo=TIPO_TEXTO,
+        defecto=(
+            "Perfecto, enviamos a todo el país por Servientrega, sin costo de envío. ¿A qué agencia de Servientrega le gustaría que "
+            "se lo enviemos? ¿Tiene alguna en mente? Si no recuerda el nombre, dígame el sector y se la confirmamos."
+        ),
+        largo_maximo=400,
+        aplica=APLICA_SIGUIENTE_MENSAJE,
+    ),
+    Parametro(
+        clave="entrega.texto_pedir_datos_agencia",
+        grupo="entrega",
+        nombre="Mensaje para pedir los datos del pedido (con agencia)",
+        para_que_sirve=(
+            "El mensaje FIJO con todos los datos que Victoria manda tal cual cuando el cliente confirma que quiere comprar (modos "
+            "con agencia). Después ella solo pide lo que falte. El correo es opcional: no frena la venta."
+        ),
+        tipo=TIPO_TEXTO,
+        defecto=(
+            "Perfecto. Para ingresar su pedido, por favor ayúdeme con esta información:\n"
+            "✅ Nombres completos:\n"
+            "✅ Cédula:\n"
+            "✅ Ciudad:\n"
+            "✅ Agencia de Servientrega donde lo retira (o el sector):\n"
+            "✅ Celular de contacto:\n"
+            "✅ Correo (opcional):"
+        ),
+        largo_maximo=800,
+        aplica=APLICA_SIGUIENTE_MENSAJE,
+    ),
+    Parametro(
+        clave="entrega.texto_pedir_datos_domicilio",
+        grupo="entrega",
+        nombre="Mensaje para pedir los datos del pedido (a domicilio)",
+        para_que_sirve=(
+            "El mismo mensaje fijo para el modo «Solo domicilio» (o cuando el cliente ya eligió recibir en su casa). Victoria lo "
+            "manda tal cual y después solo pide lo que falte."
+        ),
+        tipo=TIPO_TEXTO,
+        defecto=(
+            "Perfecto. Para ingresar su pedido, por favor ayúdeme con esta información:\n"
+            "✅ Nombres completos:\n"
+            "✅ Cédula:\n"
+            "✅ Ciudad:\n"
+            "✅ Dirección y una referencia (frente a qué está, color de la casa):\n"
+            "✅ Celular de contacto:\n"
+            "✅ Correo (opcional):"
+        ),
+        largo_maximo=800,
+        aplica=APLICA_SIGUIENTE_MENSAJE,
     ),
     Parametro(
         clave="entrega.texto_ofrecer_agencia",
         grupo="entrega",
-        nombre="Idea para recomendar la agencia",
+        nombre="Idea para recomendar la agencia (modo «Agencia recomendada»)",
         para_que_sirve=(
             "Lo que Victoria transmite al recomendar el retiro en agencia. Es una guía: ella lo dice con sus palabras, en el "
             "momento natural de la conversación."
@@ -1111,8 +1176,9 @@ CATALOGO: Tuple[Parametro, ...] = (
         grupo="precios",
         nombre="Victoria ofrece el precio por transferencia",
         para_que_sirve=(
-            "Si un producto tiene precio especial por transferencia, Victoria lo menciona sola cuando se habla del pago (para eso existe "
-            "el incentivo). Apagado, solo lo dice si el cliente pregunta."
+            "Si un producto tiene precio especial por transferencia, Victoria lo dice desde que presenta el producto, junto al precio "
+            "de pagar al recibir, y lo recuerda una vez al hablar del pago (entrada 0.0.179). Apagado, solo lo dice si el cliente "
+            "pregunta."
         ),
         tipo=TIPO_BOOLEANO,
         defecto=True,

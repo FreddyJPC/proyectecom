@@ -452,3 +452,34 @@ class TestLaReserva:
         SeguimientoRepository.reservar(lead["id"], "whatsapp", "empujon", "x")
         with pytest.raises(psycopg2.errors.ForeignKeyViolation):
             _sql("delete from leads where id = %s", lead["id"])
+
+
+class TestClienteDeAnuncioVinculado:
+    """Pendiente #91 (entrada 0.0.179): desde 0.0.167 Victoria no registra el producto con el mensaje que viene escrito del
+    anuncio, y el seguimiento —que pedía un producto registrado— dejó de salir a 25 clientes de la primera prueba. Quien llegó
+    por un anuncio vinculado a un producto ya dijo qué quiere: sí le toca."""
+
+    SKU = "SEG-ANUNCIO-1"
+
+    @pytest.fixture(autouse=True)
+    def producto_y_vinculo(self):
+        _sql(
+            "insert into productos_bot (sku, nombre, descripcion, precio, tiempo_entrega, costo_rocketfy) "
+            "values (%s, 'Set de prueba', 'd', 24.99, '2 días', 5.85) on conflict (sku) do nothing", self.SKU,
+        )
+        yield
+        _sql("delete from anuncios_productos where producto_sku = %s", self.SKU)
+        _sql("delete from productos_bot where sku = %s", self.SKU)
+
+    def test_sin_producto_registrado_pero_con_anuncio_vinculado_le_toca_el_empujon(self, servicio, canal):
+        _escenario(T1, EMPUJON_5H, producto=False, anuncio=True)
+        _sql("insert into anuncios_productos (id_anuncio, producto_sku) values ('AD-SEG-1', %s)", self.SKU)
+        with ajustes(seguimiento__empujon_activo=True, **HORARIO_ABIERTO):
+            _ejecutar(servicio)
+        assert canal.textos == [(T1, TEXTO_EMPUJON)]
+
+    def test_un_anuncio_sin_vincular_no_alcanza(self, servicio, canal):
+        _escenario(T1, EMPUJON_5H, producto=False, anuncio=True)
+        with ajustes(seguimiento__empujon_activo=True, **HORARIO_ABIERTO):
+            assert _ejecutar(servicio)["enviados"] == []
+        assert canal.textos == []

@@ -32,6 +32,9 @@ LEAD_COMPLETO_CONTRAENTREGA = {
     "producto_nombre": "Producto Demo",
     "total": Decimal("24.99"),
     "metodo_pago": "contraentrega",
+    # Entrada 0.0.179: la cédula y el celular de contacto también son obligatorios para mostrar el resumen.
+    "cedula": "1710034065",
+    "telefono_contacto": "0987654321",
 }
 
 
@@ -42,16 +45,20 @@ class FakeLeadRepository:
     def obtener_por_id(self, lead_id):
         return self.leads.get(lead_id)
 
-    def actualizar_datos_cliente(self, lead_id, nombre_cliente=None, direccion=None, canton=None, provincia=None):
+    def actualizar_datos_cliente(self, lead_id, nombre_cliente=None, direccion=None, canton=None, provincia=None, **otros):
         lead = self.leads.setdefault(lead_id, {})
         for campo, valor in (
             ("nombre_cliente", nombre_cliente),
             ("direccion", direccion),
             ("canton", canton),
             ("provincia", provincia),
+            *otros.items(),
         ):
             if valor is not None:
                 lead[campo] = valor
+
+    def marcar_datos_solicitados(self, lead_id):
+        self.leads.setdefault(lead_id, {})["datos_solicitados_en"] = "ya"
 
     def actualizar_producto(self, lead_id, producto_sku, producto_nombre, total, variante=None, cantidad=1):
         lead = self.leads.setdefault(lead_id, {})

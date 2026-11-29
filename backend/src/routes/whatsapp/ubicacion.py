@@ -123,7 +123,7 @@ def revisar_ubicacion(
                 mensaje=(
                     f"No cuadra: {nombre_para_mostrar(otra.oficial)} está en {', '.join(provincias)}, no en "
                     f"{provincia_oficial}. Pregúntale al cliente cuál es la ciudad y la provincia correctas; todavía no se "
-                    f"guardó el cantón. {_SI_NO_SE_ACLARA}"
+                    f"guardó la ciudad. {_SI_NO_SE_ACLARA}"
                 ),
                 sugerencias=provincias,
             )
@@ -131,15 +131,15 @@ def revisar_ubicacion(
             return RevisionDeUbicacion(
                 provincia=provincia_oficial,
                 mensaje=(
-                    f"El cantón «{canton}» puede ser {_o(m.parecidas)} (en {provincia_oficial}). Pregúntale al cliente "
-                    f"cuál es; todavía no se guardó el cantón. {_SI_NO_SE_ACLARA}"
+                    f"La ciudad «{canton}» puede ser {_o(m.parecidas)} (en {provincia_oficial}). Pregúntale al cliente "
+                    f"cuál es; todavía no se guardó la ciudad. {_SI_NO_SE_ACLARA}"
                 ),
                 sugerencias=m.parecidas,
             )
         return RevisionDeUbicacion(
             provincia=provincia_oficial,
             mensaje=(
-                f"No encontré el cantón «{canton}» en {provincia_oficial}. Pídele al cliente que te diga la ciudad de entrega "
+                f"No encontré la ciudad «{canton}» en {provincia_oficial}. Pídele al cliente que te diga la ciudad de entrega "
                 f"otra vez; todavía no se guardó. {_SI_NO_SE_ACLARA}"
             ),
         )
@@ -164,14 +164,14 @@ def revisar_ubicacion(
     if m.parecidas:
         return RevisionDeUbicacion(
             mensaje=(
-                f"El cantón «{canton}» puede ser {_o(m.parecidas)}. Pregúntale al cliente cuál es; todavía no se guardó. "
+                f"La ciudad «{canton}» puede ser {_o(m.parecidas)}. Pregúntale al cliente cuál es; todavía no se guardó. "
                 f"{_SI_NO_SE_ACLARA}"
             ),
             sugerencias=m.parecidas,
         )
     return RevisionDeUbicacion(
         mensaje=(
-            f"No encontré el cantón «{canton}». Pregúntale al cliente su ciudad y su provincia otra vez. {_SI_NO_SE_ACLARA}"
+            f"No encontré la ciudad «{canton}». Pregúntale al cliente su ciudad otra vez (y su provincia si hace falta). {_SI_NO_SE_ACLARA}"
         )
     )
 

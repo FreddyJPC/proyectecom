@@ -559,7 +559,7 @@ class TestConversacionEnManosDelDueno:
         sin_producto = VictoriaConversationService._formatear_contexto_lead(lead, None)
 
         assert "Entrega" in sin_incluir.split("falta:")[1]
-        assert "Entrega" not in incluido and "Entrega" not in sin_producto
+        assert "Entrega" not in incluido.split("falta:")[1] and "Entrega" not in sin_producto.split("falta:")[1]
 
     def test_con_la_entrega_elegida_ya_figura_entre_lo_que_se_sabe(self):
         lead = {"nombre_cliente": "Ana", "entrega_nombre": "Envío en Cuenca"}

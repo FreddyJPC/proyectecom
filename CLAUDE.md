@@ -77,7 +77,10 @@ Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
 - **Victoria (ADR-018):** es parte del equipo; nunca dice que es un bot ni «le paso con un humano»: dice «un asesor» (si el cliente pregunta en
   serio si es una persona o un sistema, no lo niega). Solo habla del negocio. Toda salida a un asesor va por `pasar_a_asesor` (con `tipo` y
   `motivo`) y queda en `victoria_aprendizaje`; anotar nunca frena una venta. Victoria **nunca nombra ni confirma una agencia de Servientrega**:
-  la define el dueño en «Datos de envío».
+  la define el dueño en «Datos de envío». **Entrega (entrada 0.0.179):** el modo lo decide el parámetro `entrega.modo` (de fábrica «Solo
+  agencia»: Victoria pregunta a qué agencia y, si insisten en domicilio, pasa al asesor con tipo `pide_domicilio`); los datos del pedido se piden
+  con el mensaje FIJO de Parámetros (`pedir_datos_pedido`), la cédula y el celular son obligatorios y el correo opcional; al cliente se le dice
+  «ciudad», nunca «cantón».
 
 - **Inmuebles (ADR-019):** las conversaciones de propiedades las atiende un asistente APARTE de Victoria
   (`routes/inmuebles/`): informa y anota visitas, nunca vende, negocia ni confirma una visita (la confirma el dueño en la
@@ -123,7 +126,7 @@ PostgreSQL 16 (`/usr/lib/postgresql/16/bin`):
    `WHATSAPP_WEBHOOK_VERIFY_TOKEN=token-secreto-de-prueba`, y
    `SUPABASE_DB_URL=postgresql://postgres@localhost:5433/postgres`.
 4. `python tools/apply_migrations.py` y luego `python -m pytest -q`
-   desde `backend/`. Estado actual: **2775 tests pasando**.
+   desde `backend/`. Estado actual: **2822 tests pasando**.
 
 **Interfaz (frontend)** — sistema de diseño definido en ADR-009
 - Colores y estados **solo con tokens** de `src/app/globals.css` (`bg-primary`,
@@ -308,7 +311,7 @@ posible y rotarlos.
   código, antes recrear el índice viejo: `create unique index uq_conversaciones_canal_id_externo on conversaciones (canal, id_externo)`).
 - **«Ya hice el pedido en Rocketfy» (pendiente #89, entrada 0.0.175) — DESPLEGADO 2026-11-23 (PR #55; Railway `1175f2ef`, Vercel `dpl_78gXScbf…`; reversa: Railway `e9e4fd29`, Vercel `dpl_66Mqskw4…`):** un pedido creado a mano en el panel de Rocketfy se une a la venta desde la conversación (solo lectura a Rocketfy, mismo teléfono, sin duplicar). La API **no** permite elegir transportadora, agencia ni caja: un retiro en agencia hoy se crea a mano. **Costos reales de logística ≈ $10,69 por pedido vs. $5,00 estimado** (pendiente #90, prioritario).
 - **Fotos en el chat (entrada 0.0.176) — DESPLEGADO 2026-11-23 (PR #56; migración **039** aplicada antes del código: 39 migraciones; Railway `f7a173ea`, Vercel `dpl_FBKXsDEp…`; reversa: Railway `1175f2ef`, Vercel `dpl_78gXScbf…`, la columna nueva no estorba al código viejo):** `mensajes.media_url`: las fotos y videos del catálogo que se envían se ven en la burbuja; y el dueño puede mandar una foto propia (se sube a WhatsApp y se envía por id, nunca por un enlace público; visible ~30 días).
-- **«Enviar un archivo» (entrada 0.0.177):** desde la conversación, fotos, PDF, Word, Excel, PowerPoint y videos MP4 (tipo por contenido, límites de WhatsApp; se suben y se envían por id). Ruta `POST /conversaciones/<id>/archivo`.
+- **«Enviar un archivo» (entrada 0.0.177) — DESPLEGADO 2026-11-23 (PR #57; Railway `7887e46e`, Vercel `dpl_GuspBfVW…`; reversa: Railway `f7a173ea`, Vercel `dpl_FBKXsDEp…`):** desde la conversación, fotos, PDF, Word, Excel, PowerPoint y videos MP4 (tipo por contenido, límites de WhatsApp; se suben y se envían por id). Ruta `POST /conversaciones/<id>/archivo`.
 - Código listo para desplegar: firma del webhook de WhatsApp, jobs bajo
   gunicorn (`ENABLE_SCHEDULER`), `gunicorn.conf.py`, `/health`.
 - **Pendiente:** crear el servicio en Railway y cargar variables, desplegar el

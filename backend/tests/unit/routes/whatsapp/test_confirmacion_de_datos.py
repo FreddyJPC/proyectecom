@@ -65,8 +65,13 @@ class TestResumen:
         lead = {"nombre_cliente": "Ana", "direccion": "Calle 1", "canton": "QUITO", "provincia": "Pichincha", "cantidad": 1,
                 "producto_sku": "R-1", "producto_nombre": "Reloj", "total": "24.99", "metodo_pago": "transferencia", "telefono": "593987654321"}
         texto = texto_de_confirmacion(lead)
-        assert "Teléfono: 0987654321" in texto and "Quito, Pichincha" in texto and "Transferencia" in texto
-        assert datos_que_faltan(lead, None) == []
+        assert "Celular: 0987654321" in texto and "Quito, Pichincha" in texto and "Transferencia" in texto
+        # Entrada 0.0.179: sin cédula ni celular de contacto todavía no se puede mostrar el resumen.
+        assert datos_que_faltan(lead, None)[0] == "la cédula"
+        completo = dict(lead, cedula="1710034065", telefono_contacto="0991112233", correo="ana@correo.com")
+        assert datos_que_faltan(completo, None) == []
+        texto = texto_de_confirmacion(completo)
+        assert "Cédula: 1710034065" in texto and "Celular: 0991112233" in texto and "Correo: ana@correo.com" in texto
 
 
 class TestConfirmar:

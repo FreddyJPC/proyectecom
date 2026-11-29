@@ -46,7 +46,9 @@ _COLUMNAS_LEAD = (
     # ADR-017: líneas del pedido, la cotización del código y el estado del regateo.
     "lineas, cotizacion, total_transferencia, regateo, "
     # Entrega en agencia y datos de envío para el repartidor (migración 035).
-    "tipo_entrega, agencia_indicada, agencia_definida_en, agencia_definida_por, referencia, indicaciones_entrega"
+    "tipo_entrega, agencia_indicada, agencia_definida_en, agencia_definida_por, referencia, indicaciones_entrega, "
+    # Datos del pedido que se piden en un solo mensaje (migración 040).
+    "cedula, correo, telefono_contacto, datos_solicitados_en"
 )
 
 # Si cambia cualquier dato que aparece en el resumen de confirmación, el cliente tiene que volver a confirmar.
@@ -768,29 +770,36 @@ class LeadRepository:
         direccion: Optional[str] = None,
         canton: Optional[str] = None,
         provincia: Optional[str] = None,
+        cedula: Optional[str] = None,
+        correo: Optional[str] = None,
+        telefono_contacto: Optional[str] = None,
     ) -> None:
+        campos = ("nombre_cliente", "direccion", "canton", "provincia", "cedula", "correo", "telefono_contacto")
+        nuevos = (nombre_cliente, direccion, canton, provincia, cedula, correo, telefono_contacto)
         with get_connection() as conn:
             with conn.cursor() as cur:
-                cur.execute(
-                    "select nombre_cliente, direccion, canton, provincia from leads where id = %s for update", (lead_id,)
-                )
+                cur.execute(f"select {', '.join(campos)} from leads where id = %s for update", (lead_id,))
                 actual = cur.fetchone()
-                nuevos = (nombre_cliente, direccion, canton, provincia)
                 # Solo cuenta si de verdad cambia un dato (repetir el mismo no obliga a confirmar otra vez).
                 cambio = actual is not None and any(n is not None and n != a for n, a in zip(nuevos, actual))
+                asignaciones = ",\n".join(f"{c} = coalesce(%s, {c})" for c in campos)
                 cur.execute(
                     f"""
                     update leads set
-                        nombre_cliente = coalesce(%s, nombre_cliente),
-                        direccion      = coalesce(%s, direccion),
-                        canton         = coalesce(%s, canton),
-                        provincia      = coalesce(%s, provincia),
+                        {asignaciones},
                         {_BORRAR_CONFIRMACION if cambio else "datos_confirmados_en = datos_confirmados_en"},
                         actualizado_en = now()
                     where id = %s
                     """,
-                    (nombre_cliente, direccion, canton, provincia, lead_id),
+                    (*nuevos, lead_id),
                 )
+
+    @staticmethod
+    def marcar_datos_solicitados(lead_id: int) -> None:
+        """Ya se le mandó al cliente el mensaje fijo con todos los datos del pedido: no se le vuelve a mandar."""
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute("update leads set datos_solicitados_en = now(), actualizado_en = now() where id = %s", (lead_id,))
 
     @staticmethod
     def actualizar_referencia(lead_id: int, referencia: str) -> None:
@@ -840,7 +849,10 @@ class LeadRepository:
     def actualizar_envio_por_dueno(lead_id: int, datos: dict, usuario: Optional[str]) -> None:
         """El dueño corrige los datos de envío desde el panel (p. ej. escribe la agencia que acordó con el cliente). Si algo
         cambia, el cliente debe volver a confirmar el resumen. Con retiro en agencia y dirección, la agencia queda DEFINIDA."""
-        campos = ("nombre_cliente", "direccion", "referencia", "indicaciones_entrega", "canton", "provincia", "tipo_entrega")
+        campos = (
+            "nombre_cliente", "direccion", "referencia", "indicaciones_entrega", "canton", "provincia", "tipo_entrega",
+            "cedula", "correo", "telefono_contacto",
+        )
         with get_connection() as conn:
             with conn.cursor() as cur:
                 cur.execute(f"select {', '.join(campos)} from leads where id = %s for update", (lead_id,))

@@ -74,6 +74,10 @@ class LeadDTO:
     referencia: Optional[str] = None
     indicaciones_entrega: Optional[str] = None
     ubicacion_compartida: Optional[str] = None
+    # Datos del pedido que pide Victoria en un solo mensaje (entrada 0.0.179).
+    cedula: Optional[str] = None
+    correo: Optional[str] = None
+    telefono_contacto: Optional[str] = None
 
 
 @dataclass

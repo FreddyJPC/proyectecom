@@ -8,12 +8,14 @@ enviar (el total, la dirección…), sin que la IA invente, redondee o cambie al
 from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional
 
+from src.routes.ventas.origen import es_de_cierre_manual
+
 from .ubicacion import nombre_para_mostrar
 
 _ETIQUETAS_QUE_FALTAN = (
     ("nombre_cliente", "el nombre del cliente"),
     ("direccion", "la dirección"),
-    ("canton", "la ciudad (cantón)"),
+    ("canton", "la ciudad"),
     ("provincia", "la provincia"),
     ("producto_sku", "el producto"),
     ("metodo_pago", "la forma de pago"),
@@ -23,11 +25,21 @@ _ETIQUETAS_QUE_FALTAN = (
 _PAGO = {"contraentrega": "Contra entrega (paga al recibir)", "transferencia": "Transferencia"}
 
 
-def datos_que_faltan(lead: Dict[str, Any], producto: Optional[Dict[str, Any]]) -> List[str]:
-    """Lo que todavía hay que pedirle al cliente antes de poder mostrarle el resumen."""
-    agencia = lead.get("tipo_entrega") == "agencia"
+def datos_que_faltan(lead: Dict[str, Any], producto: Optional[Dict[str, Any]], modo_entrega: Optional[str] = None) -> List[str]:
+    """Lo que todavía hay que pedirle al cliente antes de poder mostrarle el resumen. Con el modo «Solo agencia»
+    (`entrega.modo`, entrada 0.0.179) la dirección de la casa no se pide aunque todavía no haya elegido la agencia."""
+    agencia = lead.get("tipo_entrega") == "agencia" or (
+        modo_entrega == "solo_agencia" and not lead.get("tipo_entrega") and not es_de_cierre_manual(producto)
+    )
     # Con retiro en agencia la dirección la escribe el asesor (la de la agencia): no se le pide al cliente.
     faltan = [texto for campo, texto in _ETIQUETAS_QUE_FALTAN if not lead.get(campo) and not (agencia and campo == "direccion")]
+    # Entrada 0.0.179: la cédula (para retirar en la agencia) y el celular al que llama Servientrega. El correo es opcional.
+    # Un producto propio no va por Servientrega: su dueño pide lo que necesita (ADR-012).
+    if not es_de_cierre_manual(producto):
+        if not lead.get("cedula"):
+            faltan.append("la cédula")
+        if not lead.get("telefono_contacto"):
+            faltan.append("el celular de contacto (si es este mismo número de WhatsApp, guárdalo como «mismo»)")
     if producto is not None and not producto.get("envio_incluido", True) and lead.get("entrega_opcion_id") is None:
         faltan.append("la opción de entrega")
     return faltan
@@ -65,7 +77,9 @@ def texto_de_confirmacion(lead: Dict[str, Any]) -> str:
         "",
         f"• Nombre: {lead.get('nombre_cliente')}",
         *lugar,
-        f"• Teléfono: {_telefono(str(lead.get('telefono') or ''))}",
+        *([f"• Cédula: {lead['cedula']}"] if lead.get("cedula") else []),
+        f"• Celular: {lead.get('telefono_contacto') or _telefono(str(lead.get('telefono') or ''))}",
+        *([f"• Correo: {lead['correo']}"] if lead.get("correo") else []),
         f"• Producto: {cantidad} × {producto}",
     ]
     if lead.get("entrega_nombre"):

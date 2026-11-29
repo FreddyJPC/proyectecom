@@ -62,6 +62,7 @@ def texto(contenido):
 
 DATOS = ("guardar_datos_cliente", {
     "nombre_cliente": "Ana Prueba", "direccion": "Av. Siempre Viva 123", "canton": "Quito", "provincia": "Pichincha",
+    "cedula": "1710034065", "telefono_contacto": "mismo",
 })
 PRODUCTO = ("registrar_producto", {"producto_sku": SKU, "producto_nombre": "Audifonos Bluetooth"})
 CONTRAENTREGA = ("registrar_metodo_pago", {"metodo_pago": "contraentrega"})
@@ -166,7 +167,7 @@ class TestReglasRealesDeLasHerramientas:
         r = turno(llm)
         assert r.pedido is None and r.escalada is False
         assert r.estado["canton"] is None
-        assert "No encontré el cantón" in r.herramientas[0]["resultado"]
+        assert "No encontré la ciudad" in r.herramientas[0]["resultado"]
         assert "Faltan datos" in r.herramientas[-1]["resultado"] and "canton" in r.herramientas[-1]["resultado"]
 
     def test_pasar_a_asesor_avisa_pero_no_manda_nada(self):
@@ -376,6 +377,14 @@ class TestConfirmacionDeDatos:
 
     RESUMEN = ("mostrar_resumen_para_confirmar", {})
     CONFIRMAR = ("confirmar_datos_envio", {})
+
+    @pytest.fixture(autouse=True)
+    def _entrega_a_domicilio(self, monkeypatch):
+        # Estas pruebas recorren una entrega a domicilio; el modo de fábrica es «Solo agencia» (entrada 0.0.179).
+        from src.config.parametros import parametros
+
+        real = parametros.valor
+        monkeypatch.setattr(parametros, "valor", lambda clave: "solo_domicilio" if clave == "entrega.modo" else real(clave))
 
     def test_el_pedido_no_se_crea_hasta_que_el_cliente_confirma(self):
         # Turno 1: con todos los datos Victoria muestra el resumen; intentar cerrar de una vez no funciona.
