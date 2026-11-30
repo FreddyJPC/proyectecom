@@ -185,7 +185,7 @@ export function SeccionEnvio({ detalle, sinCambiosPendientes, onCambio }: { deta
               id="bodegaProducto"
               label="Bodega de Rocketfy"
               error={intento ? errorBodega : undefined}
-              ayuda={`Vacío = se deduce del código: ${detalle.bodegaEfectiva}.`}
+              ayuda={detalle.bodegaEfectiva === "rocketfy" ? "Vacío = la bodega general de Rocketfy." : detalle.bodegaEfectiva === "propio" ? "Vacío = producto propio, sin bodega de Rocketfy." : `Vacío = se deduce del código: ${detalle.bodegaEfectiva}.`}
               info={
                 <InfoButton titulo="Bodega de Rocketfy">
                   <p>Rocketfy separa en dos pedidos los productos que salen de bodegas distintas, y cada pedido paga su propio envío y su logística.</p>
