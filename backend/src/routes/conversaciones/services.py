@@ -229,6 +229,7 @@ class ConversacionesService:
                 cedula=lead_row.get("cedula"),
                 correo=lead_row.get("correo"),
                 telefono_contacto=lead_row.get("telefono_contacto"),
+                pedidos_rocketfy=int(((lead_row.get("cotizacion") or {}).get("pedidos")) or 1),
             )
 
         mensajes = [

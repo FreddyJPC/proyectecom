@@ -35,12 +35,18 @@ class VentasService:
         self._repo = repo or VentasRepository()
         self._ajustes = ajustes_service or AjustesService()
 
-    def _envio_general(self) -> Decimal:
+    def _envio_general(self):
+        """Los Ajustes del negocio, para calcular lo que cuesta despachar cada pedido (envío + logística + IVA, entrada 0.0.183)."""
         try:
-            return self._ajustes.obtener_ajustes().envio_estimado
+            return self._ajustes.obtener_ajustes()
         except Exception:
-            logger.exception("No se pudo leer el envío estimado general; se usa 0 en la foto de la venta")
+            logger.exception("No se pudieron leer los ajustes; se usa 0 de envío en la foto de la venta")
             return Decimal("0.00")
+
+    def costo_logistico_pedido(self) -> Decimal:
+        """Lo que cuesta despachar un pedido de Rocketfy según los Ajustes (0 si no se pueden leer)."""
+        ajustes = self._envio_general()
+        return ajustes if isinstance(ajustes, Decimal) else ajustes.costo_logistico_pedido
 
     def _armar(self, lead, producto, conversacion, entrega, estado: str, productos: Optional[Dict[str, Dict[str, Any]]]):
         """Con la cotización guardada en el lead (ADR-017) la foto lleva todas las líneas y los descuentos; sin ella, como siempre."""
@@ -66,8 +72,15 @@ class VentasService:
             )
 
     def agregar_pedido_adicional(self, lead_id: int, id_rocketfy: int, total: Decimal) -> bool:
-        """Otro pedido de Rocketfy de la misma venta (entrada 0.0.181): ver `VentasRepository.agregar_pedido_adicional`."""
-        return self._repo.agregar_pedido_adicional(lead_id, id_rocketfy, total)
+        """Otro pedido de Rocketfy de la misma venta (entrada 0.0.181): ver `VentasRepository.agregar_pedido_adicional`. Desde la
+        entrada 0.0.183 también suma su despacho al costo de la venta (cada pedido paga su logística)."""
+        agregado = self._repo.agregar_pedido_adicional(lead_id, id_rocketfy, total)
+        self.recalcular_logistica(lead_id)
+        return agregado
+
+    def recalcular_logistica(self, lead_id: int) -> bool:
+        """El costo de despachar la venta según sus pedidos (reales o estimados). Ver `VentasRepository.recalcular_logistica`."""
+        return self._repo.recalcular_logistica(lead_id, self.costo_logistico_pedido())
 
     def cerrar_manual(
         self,

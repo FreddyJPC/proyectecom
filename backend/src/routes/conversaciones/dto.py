@@ -78,6 +78,8 @@ class LeadDTO:
     cedula: Optional[str] = None
     correo: Optional[str] = None
     telefono_contacto: Optional[str] = None
+    # Entrada 0.0.183: en cuántos pedidos sale en Rocketfy (uno por bodega). Con 2 o más, el dueño los arma a mano.
+    pedidos_rocketfy: int = 1
 
 
 @dataclass

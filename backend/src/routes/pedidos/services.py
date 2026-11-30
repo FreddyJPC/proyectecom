@@ -285,6 +285,9 @@ class PedidoService:
                 None,
             )
         aviso = self._repo.datos_del_aviso(detalle.id_local) or {}
+        if aviso.get("costo_logistico_real") is not None:
+            detalle.costo_logistico_real = f"{Decimal(str(aviso['costo_logistico_real'])):.2f}"
+        detalle.costo_logistico_estimado = self._costo_logistico_estimado()
         detalle.aviso_agencia_estado = aviso.get("aviso_agencia_estado")
         detalle.aviso_agencia_en = _iso(aviso.get("aviso_agencia_en"))
         detalle.aviso_agencia_detalle = aviso.get("aviso_agencia_detalle")
@@ -300,6 +303,31 @@ class PedidoService:
                 for p in self._repo.de_la_venta(aviso["lead_id"])
                 if p["id_local"] != detalle.id_local
             ]
+
+    @staticmethod
+    def _costo_logistico_estimado() -> Optional[str]:
+        """Lo que cuesta despachar un pedido de Rocketfy según los Ajustes (envío + logística + IVA). None si no se puede leer."""
+        try:
+            from src.routes.ajustes.services import AjustesService
+
+            return f"{AjustesService().obtener_ajustes().costo_logistico_pedido:.2f}"
+        except Exception:  # noqa: BLE001 — un dato de apoyo: el detalle se muestra igual
+            logger.warning("No se pudo leer el costo logístico estimado", exc_info=True)
+            return None
+
+    def guardar_logistica_real(self, id_local: int, valor) -> PedidoDetalleDTO:
+        """Entrada 0.0.183: el dueño copia de Rocketfy lo que costó despachar este pedido; la venta recalcula su ganancia con eso."""
+        fila = self._repo.guardar_logistica_real(id_local, valor)
+        if fila is None:
+            raise PedidoNoEncontradoError(f"No existe un pedido local con id_local={id_local}.")
+        if fila.get("lead_id"):
+            try:
+                from src.routes.ventas.servicio import VentasService
+
+                VentasService().recalcular_logistica(fila["lead_id"])
+            except Exception:  # noqa: BLE001 — el dato ya quedó guardado; la venta se recalcula la próxima vez
+                logger.exception("Logística real guardada pero no se pudo recalcular la venta del pedido %s", id_local)
+        return self.obtener_detalle(id_local)
 
     @staticmethod
     def _to_resumen_dto(row: dict) -> PedidoResumenDTO:

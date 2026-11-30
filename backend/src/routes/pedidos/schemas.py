@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from marshmallow import EXCLUDE, Schema, fields, validate
 
 
@@ -134,6 +136,17 @@ class PedidoDetalleSchema(Schema):
     aviso_agencia_detalle = fields.Str(data_key="avisoAgenciaDetalle", allow_none=True)
     venta_entregada_en = fields.Str(data_key="ventaEntregadaEn", allow_none=True)
     pedidos_de_la_venta = fields.List(fields.Nested(PedidoDeLaVentaSchema), data_key="pedidosDeLaVenta")
+    costo_logistico_real = fields.Str(data_key="costoLogisticoReal", allow_none=True)
+    costo_logistico_estimado = fields.Str(data_key="costoLogisticoEstimado", allow_none=True)
+
+
+class LogisticaRealInputSchema(Schema):
+    """Lo que Rocketfy cobró por despachar el pedido (su «Coste logística»). null lo borra y vuelve al estimado."""
+
+    costo_logistico_real = fields.Decimal(
+        data_key="costoLogisticoReal", required=True, allow_none=True, places=2, as_string=False,
+        validate=validate.Range(min=Decimal("0"), max=Decimal("500")),
+    )
 
 
 crear_pedido_input_schema = CrearPedidoInputSchema()
@@ -141,3 +154,4 @@ modificar_pedido_input_schema = ModificarPedidoInputSchema()
 pedido_response_schema = PedidoResponseSchema()
 pedido_resumen_schema = PedidoResumenSchema()
 pedido_detalle_schema = PedidoDetalleSchema()
+logistica_real_input_schema = LogisticaRealInputSchema()

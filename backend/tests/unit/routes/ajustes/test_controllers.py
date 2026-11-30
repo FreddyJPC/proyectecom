@@ -55,6 +55,7 @@ class TestVer:
             "actualizadoPor": "ana@ejemplo.com",
             "actualizadoEn": "2026-11-05T22:00:00+00:00",
             "calibracionEnvio": {"observaciones": 2, "minimo": "7.00", "mediana": "8.00", "maximo": "9.00"},
+            "logisticaPorPedido": "0.00", "ivaLogisticaPct": "0.00", "costoLogisticoPedido": "0.00",
         }
 
     @responses.activate
@@ -178,4 +179,27 @@ class TestGuardar:
         with patch(SERVICIO) as Servicio:
             Servicio.return_value.guardar.side_effect = AjustesInvalidosError(["Los ajustes no cumplen las reglas."])
             resp = _client().put("/ajustes/negocio", json=VALIDO, headers=AUTH_HEADER)
+        assert resp.status_code == 422
+
+
+
+class TestLogisticaPorPartes:
+    """Entrada 0.0.183: logística de Rocketfy por pedido e IVA sobre la logística (opcionales en el PUT)."""
+
+    @responses.activate
+    def test_se_guardan_si_vienen(self):
+        mock_login_ok()
+        with patch(SERVICIO) as Servicio:
+            Servicio.return_value.guardar.return_value = _respuesta()
+            resp = _client().put(
+                "/ajustes/negocio", json={**VALIDO, "logisticaPorPedido": "1.74", "ivaLogisticaPct": "15"}, headers=AUTH_HEADER
+            )
+        assert resp.status_code == 200
+        datos = Servicio.return_value.guardar.call_args.args[0]
+        assert datos["logistica_por_pedido"] == Decimal("1.74") and datos["iva_logistica_pct"] == Decimal("15")
+
+    @responses.activate
+    def test_iva_de_100_o_mas_no_vale(self):
+        mock_login_ok()
+        resp = _client().put("/ajustes/negocio", json={**VALIDO, "ivaLogisticaPct": "100"}, headers=AUTH_HEADER)
         assert resp.status_code == 422

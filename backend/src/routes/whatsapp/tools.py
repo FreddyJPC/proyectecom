@@ -55,7 +55,7 @@ from .ubicacion import revisar_ubicacion
 from src.routes.imagenes.logica import PREFIJO_FOTO, PREFIJO_VIDEO, TIPO_VIDEO, galeria_para_enviar  # noqa: F401 (PREFIJO_* se reexportan)
 from src.routes.imagenes.repository import ImagenRepository
 from src.routes.ventas.exceptions import StockInsuficienteError, VentaYaRegistradaError
-from src.routes.ventas.origen import controla_su_stock, es_de_cierre_manual
+from src.routes.ventas.origen import bodega_de, controla_su_stock, es_de_cierre_manual
 from src.routes.ventas.servicio import VentasService
 from src.routes.precios.pago import pedido_prepagado
 from src.routes.precios.cotizacion import LINEA_OFERTA, LINEA_PRODUCTO, Cotizacion, LineaInvalida, LineaPedido, Regateo
@@ -1464,6 +1464,27 @@ class HerramientasVictoria:
         if manual:
             return self._cerrar_venta_manual(lead, producto, conversacion_id, cantidad)
 
+        # Entrada 0.0.183: Rocketfy no deja mezclar productos de bodegas distintas en un pedido (lo rechaza o lo divide). Si este
+        # pedido las mezcla, no se intenta crear: lo arma el dueño (un pedido por bodega, cada uno con su logística).
+        bodegas = self._bodegas_del_pedido(lead)
+        if len(bodegas) > 1:
+            self._handle_pasar_a_asesor(
+                lead_id,
+                conversacion_id,
+                {
+                    "motivo": (
+                        f"El pedido tiene productos de {len(bodegas)} bodegas de Rocketfy ({', '.join(bodegas)}): sale en "
+                        f"{len(bodegas)} pedidos y cada uno paga su logística. Ármalos a mano y únelos a la venta."
+                    ),
+                    "tipo": "cierre_frenado",
+                    "_origen": "sistema",
+                },
+            )
+            return (
+                "Este pedido lo termina de registrar un asesor del equipo. Dile al cliente con naturalidad que ya tomamos su pedido "
+                "y que en breve un asesor le confirma el envío. No le hables de bodegas ni de pedidos separados."
+            )
+
         tiempo_entrega = producto["tiempo_entrega"]
 
         # CrearPedidoInputDTO.lineas no tiene campo propio para variante
@@ -1922,6 +1943,21 @@ class HerramientasVictoria:
             LineaPedidoDTO(sku=i.sku, nombre=f"{i.nombre} - {i.variante}" if i.variante else i.nombre, cantidad=i.cantidad)
             for i in cotizacion.items
         ]
+
+    def _bodegas_del_pedido(self, lead: dict) -> List[str]:
+        """Las bodegas distintas de los productos del pedido (entrada 0.0.183). Un solo producto: una bodega."""
+        skus = []
+        for linea in (lead.get("cotizacion") or {}).get("lineas") or []:
+            skus.extend(i["sku"] for i in linea.get("items") or [])
+        if not skus and lead.get("producto_sku"):
+            skus = [lead["producto_sku"]]
+        bodegas: List[str] = []
+        for sku in skus:
+            fila = self._productos.obtener_por_sku(sku) or {"sku": sku}
+            bodega = bodega_de(fila)
+            if bodega not in bodegas:
+                bodegas.append(bodega)
+        return bodegas
 
     def _productos_del_pedido(self, lead: dict) -> dict:
         """Las filas de todos los productos del pedido (para la foto de la venta)."""

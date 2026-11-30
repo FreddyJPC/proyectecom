@@ -18,10 +18,15 @@ class AjustesNegocio:
 
     margen_minimo_pct: Decimal = Decimal("25.00")
     margen_objetivo_pct: Decimal = Decimal("35.00")
+    # Envío PROMEDIO de Servientrega, sin IVA (entrada 0.0.183: antes era «envío estimado» y se usaba como el costo total).
     envio_estimado: Decimal = Decimal("5.00")
     otros_costos_fijos: Decimal = Decimal("0.00")
     otros_costos_pct: Decimal = Decimal("0.00")
     redondeo: str = "terminado_99"
+    # Entrada 0.0.183: lo que cobra Rocketfy por preparar cada pedido (fulfillment + caja), sin IVA, y el IVA sobre la logística.
+    # Valores por defecto en cero para que un objeto viejo (pruebas) siga valiendo lo mismo que antes.
+    logistica_por_pedido: Decimal = Decimal("0.00")
+    iva_logistica_pct: Decimal = Decimal("0.00")
     # Borradores de IA permitidos por día (propuesta del plan: 20). Cada uno cuesta plata.
     tope_redacciones_dia: int = 20
     # Mensajes de prueba con Victoria permitidos por día (Fase E): cada uno llama a la IA.
@@ -29,6 +34,12 @@ class AjustesNegocio:
     confirmado: bool = False
     actualizado_por: Optional[str] = None
     actualizado_en: Optional[str] = None
+
+    @property
+    def costo_logistico_pedido(self) -> Decimal:
+        """Lo que cuesta despachar un pedido de Rocketfy: (envío + logística) más el IVA. Es el número que va al piso de margen."""
+        base = self.envio_estimado + self.logistica_por_pedido
+        return (base * (Decimal("100") + self.iva_logistica_pct) / Decimal("100")).quantize(Decimal("0.01"))
 
 
 @dataclass
@@ -56,3 +67,7 @@ class AjustesRespuestaDTO:
     actualizado_por: Optional[str]
     actualizado_en: Optional[str]
     calibracion_envio: Optional[CalibracionEnvioDTO]
+    # Entrada 0.0.183: logística de Rocketfy por pedido, IVA sobre la logística y el total por pedido (envío + logística + IVA).
+    logistica_por_pedido: str = "0.00"
+    iva_logistica_pct: str = "0.00"
+    costo_logistico_pedido: str = "0.00"

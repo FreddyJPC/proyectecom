@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
-from src.routes.ventas.origen import costo_unitario
+from src.routes.ventas.origen import bodega_de, costo_unitario
 
 from .cotizacion import (
     LINEA_OFERTA,
@@ -49,6 +49,7 @@ def producto_precio(producto: Dict[str, Any], escalas: Optional[List[Dict[str, A
         envio_gratis_desde_unidades=producto.get("envio_gratis_desde_unidades") or None,
         envio_gratis_desde_monto=dinero_opcional(producto.get("envio_gratis_desde_monto")),
         escalas=tuple(Escala(int(e["cantidad"]), dinero(e["precio_total"])) for e in (escalas or [])),
+        bodega=bodega_de(producto),
     )
 
 
@@ -114,7 +115,10 @@ class CotizadorServicio:
 
                 self._ajustes = AjustesService()
             a = self._ajustes.obtener_ajustes()
-            return AjustesPiso(a.confirmado, a.margen_minimo_pct, a.envio_estimado, a.otros_costos_fijos, a.otros_costos_pct)
+            return AjustesPiso(
+                # Entrada 0.0.183: lo que cuesta despachar UN pedido (envío + logística + IVA), no solo el envío.
+                a.confirmado, a.margen_minimo_pct, a.costo_logistico_pedido, a.otros_costos_fijos, a.otros_costos_pct
+            )
         except Exception:
             logger.exception("No se pudieron leer los Ajustes: el regateo queda limitado solo por el límite del producto")
             return None

@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from marshmallow import EXCLUDE, Schema, ValidationError, fields, post_dump, post_load, validate, validates_schema
 
 from .verificacion import METODOS_PAGO_VALIDOS
@@ -92,6 +94,12 @@ class EditarProductoBotInputSchema(Schema):
     categoria_id = fields.Int(data_key="categoriaId", allow_none=True)
     envio_incluido = fields.Bool(data_key="envioIncluido")
     costo_flete_estimado = fields.Decimal(data_key="costoFleteEstimado", places=2, as_string=False, allow_none=True)
+    # Entrada 0.0.183: logística de ESTE producto (null = la general) y su bodega en Rocketfy (null o vacío = la del SKU).
+    logistica_por_pedido = fields.Decimal(
+        data_key="logisticaPorPedido", places=2, as_string=False, allow_none=True,
+        validate=validate.Range(min=Decimal("0"), max=Decimal("100")),
+    )
+    bodega = fields.Str(allow_none=True, validate=validate.Length(max=40))
     # Solo productos propios (el servicio lo exige): lo que cuesta, si lleva stock y cuántas unidades hay.
     costo_propio = fields.Decimal(data_key="costoPropio", places=2, as_string=False, allow_none=True)
     controla_stock = fields.Bool(data_key="controlaStock")
@@ -343,6 +351,10 @@ class ProductoBotDetalleSchema(Schema):
     controla_stock = fields.Bool(data_key="controlaStock")
     envio_incluido = fields.Bool(data_key="envioIncluido")
     costo_flete_estimado = fields.Str(data_key="costoFleteEstimado", allow_none=True)
+    logistica_por_pedido = fields.Str(data_key="logisticaPorPedido", allow_none=True)
+    bodega = fields.Str(allow_none=True)
+    bodega_efectiva = fields.Str(data_key="bodegaEfectiva")
+    costo_logistico = fields.Str(data_key="costoLogistico", allow_none=True)
     entregas = fields.List(fields.Nested(EntregaSchema))
     imagenes = fields.List(fields.Nested(ImagenSchema))
     carpeta_fotos = fields.Str(data_key="carpetaFotos")

@@ -24,6 +24,7 @@ from .exceptions import (
 )
 from .schemas import (
     crear_pedido_input_schema,
+    logistica_real_input_schema,
     modificar_pedido_input_schema,
     pedido_detalle_schema,
     pedido_resumen_schema,
@@ -149,3 +150,17 @@ def rechazar_pedido(id_local: int):
         return jsonify(error=str(exc)), 409
     except _ERRORES_ROCKETFY as exc:
         return _responder_error_rocketfy(exc)
+
+
+@pedidos_bp.put("/<int:id_local>/logistica-real")
+def guardar_logistica_real(id_local: int):
+    """Entrada 0.0.183: lo que Rocketfy cobró de verdad por despachar el pedido (su «Coste logística»). Solo lee/escribe nuestra base."""
+    try:
+        data = logistica_real_input_schema.load(request.get_json(force=True, silent=True) or {})
+    except ValidationError as exc:
+        return jsonify(error="Datos inválidos.", detalle=exc.messages), 422
+    try:
+        detalle = PedidoService(client=None).guardar_logistica_real(id_local, data["costo_logistico_real"])
+    except PedidoNoEncontradoError as exc:
+        return jsonify(error=str(exc)), 404
+    return jsonify(pedido_detalle_schema.dump(asdict(detalle))), 200

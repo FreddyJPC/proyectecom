@@ -111,8 +111,11 @@ class AjustesPiso:
     otros_costos_pct: Decimal
 
 
-def piso_del_pedido(costos: Iterable[Optional[Decimal]], ajustes: Optional[AjustesPiso]) -> Optional[Decimal]:
-    """Menor precio de los productos del pedido que todavía deja el margen mínimo: (costos + un envío + fijos) / (1 − margen − otros %).
+def piso_del_pedido(
+    costos: Iterable[Optional[Decimal]], ajustes: Optional[AjustesPiso], pedidos: int = 1
+) -> Optional[Decimal]:
+    """Menor precio de los productos del pedido que todavía deja el margen mínimo: (costos + un despacho por cada pedido + fijos)
+    / (1 − margen − otros %). `pedidos`: en cuántos pedidos sale en Rocketfy (uno por bodega, entrada 0.0.183).
 
     None (no se puede saber) si los Ajustes no están confirmados, si falta el costo de algún producto o si los porcentajes suman 100 %
     o más. En ese caso el regateo queda limitado solo por el límite que el dueño puso en el producto (que es explícito)."""
@@ -124,5 +127,5 @@ def piso_del_pedido(costos: Iterable[Optional[Decimal]], ajustes: Optional[Ajust
     divisor = Decimal("1") - ajustes.margen_minimo_pct / CIEN - ajustes.otros_costos_pct / CIEN
     if divisor <= 0:
         return None
-    total = sum(lista, Decimal("0")) + ajustes.envio_estimado + ajustes.otros_costos_fijos
+    total = sum(lista, Decimal("0")) + ajustes.envio_estimado * max(int(pedidos), 1) + ajustes.otros_costos_fijos
     return (total / divisor).quantize(CENTAVO, rounding=ROUND_CEILING)

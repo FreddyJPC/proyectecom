@@ -8,7 +8,7 @@ propios números. Lógica PURA y con `Decimal`: se prueba con diccionarios.
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Dict, List, Optional, Tuple
 
-from .origen import costo_unitario, flete_estimado
+from .origen import bodega_de, costo_logistico, costo_unitario, flete_estimado
 
 CENTAVO = Decimal("0.01")
 
@@ -17,19 +17,37 @@ def _dinero(valor: Any) -> Decimal:
     return Decimal(str(valor)).quantize(CENTAVO, rounding=ROUND_HALF_UP)
 
 
+def _despacho(producto: Dict[str, Any], costos: Any) -> Decimal:
+    """Lo que cuesta despachar un pedido de este producto. `costos` son los Ajustes del negocio (envío + logística + IVA,
+    entrada 0.0.183); un número suelto es el envío general de antes (solo el flete), por compatibilidad."""
+    if isinstance(costos, (Decimal, int, float, str)):
+        return flete_estimado(producto, Decimal(str(costos)))
+    return costo_logistico(producto, costos)
+
+
 def _costo_envio_negocio(
-    producto: Dict[str, Any], entrega: Optional[Dict[str, Any]], envio_general: Decimal
+    producto: Dict[str, Any], entrega: Optional[Dict[str, Any]], costos: Any, pedidos: int = 1
 ) -> Optional[Decimal]:
     """Lo que le cuesta el envío al negocio en esta venta (None si no se sabe).
 
-    Si el cliente eligió una opción y esta dice cuánto cuesta, eso. Si el envío va incluido en el precio,
-    el flete estimado de este producto (o el general). Si se cobró aparte y no se anotó el costo, no se
-    inventa nada: None."""
+    Si el cliente eligió una opción y esta dice cuánto cuesta, eso. Si el envío va incluido en el precio, lo que cuesta
+    despachar este producto (envío + logística + IVA) por cada pedido en que Rocketfy divide la venta (uno por bodega). Si se
+    cobró aparte y no se anotó el costo, no se inventa nada: None."""
     if entrega is not None and entrega.get("costo_negocio") is not None:
         return _dinero(entrega["costo_negocio"])
     if producto.get("envio_incluido", True):
-        return _dinero(flete_estimado(producto, envio_general))
+        return _dinero(_despacho(producto, costos) * max(int(pedidos), 1))
     return None
+
+
+def bodegas_de(skus, productos: Dict[str, Dict[str, Any]]) -> List[str]:
+    """Las bodegas distintas de esos productos, en orden de aparición: cada una es un pedido aparte en Rocketfy."""
+    vistas: List[str] = []
+    for sku in skus:
+        bodega = bodega_de(productos.get(sku) or {"sku": sku})
+        if bodega not in vistas:
+            vistas.append(bodega)
+    return vistas
 
 
 def armar_venta(
@@ -38,9 +56,10 @@ def armar_venta(
     conversacion: Optional[Dict[str, Any]],
     entrega: Optional[Dict[str, Any]],
     estado: str,
-    envio_general: Decimal,
+    envio_general: Any,
 ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
-    """(fila de `ventas`, filas de `ventas_lineas`) a partir del lead cerrado y el producto vendido."""
+    """(fila de `ventas`, filas de `ventas_lineas`) a partir del lead cerrado y el producto vendido. `envio_general`: los Ajustes
+    del negocio (o, como antes, solo el envío general)."""
     cantidad = int(lead.get("cantidad") or 1)
     total = _dinero(lead["total"])
     costo_envio_cliente = _dinero(lead.get("costo_envio") or 0)
@@ -106,7 +125,7 @@ def armar_venta_cotizada(
     conversacion: Optional[Dict[str, Any]],
     entrega: Optional[Dict[str, Any]],
     estado: str,
-    envio_general: Decimal,
+    envio_general: Any,
 ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
     """La foto de una venta con la COTIZACIÓN guardada en el lead (ADR-017): varias líneas, ofertas y descuentos.
 
@@ -144,6 +163,10 @@ def armar_venta_cotizada(
             }
         )
     descuentos = cotizacion.get("descuentos") or []
+    # Entrada 0.0.183: productos de bodegas distintas salen en pedidos distintos y cada uno paga su logística.
+    pedidos = len(bodegas_de([i["sku"] for i in items], productos)) or 1
+    if pedidos > 1:
+        venta["costo_envio_negocio"] = _costo_envio_negocio(producto_principal, entrega, envio_general, pedidos)
     venta.update(
         costo_productos=costo_total,
         subtotal_lista=_dinero(cotizacion.get("subtotal_lista") or venta["subtotal"]),
