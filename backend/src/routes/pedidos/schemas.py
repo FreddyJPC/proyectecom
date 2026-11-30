@@ -83,6 +83,24 @@ class PedidoResumenSchema(Schema):
     actualizado_en = fields.Str(data_key="actualizadoEn", allow_none=True)
 
 
+class EventoEnvioSchema(Schema):
+    """Un paso del recorrido del paquete: un aviso del webhook de Rocketfy."""
+
+    status_id = fields.Int(data_key="statusId", allow_none=True)
+    estado = fields.Str(data_key="estado", allow_none=True)
+    detalle = fields.Str(data_key="detalle", allow_none=True)
+    fecha = fields.Str(data_key="fecha", allow_none=True)
+
+
+class PedidoDeLaVentaSchema(Schema):
+    """Otro pedido de Rocketfy de la misma venta (Rocketfy separa los productos de proveedores distintos)."""
+
+    id_local = fields.Int(data_key="idLocal")
+    id_rocketfy = fields.Int(data_key="idRocketfy", allow_none=True)
+    status_id_rocketfy = fields.Int(data_key="statusIdRocketfy", allow_none=True)
+    total = fields.Str(data_key="total", allow_none=True)
+
+
 class PedidoDetalleSchema(Schema):
     """Fase 2 - Etapa 2 del frontend: vista de detalle de un pedido."""
 
@@ -105,6 +123,17 @@ class PedidoDetalleSchema(Schema):
     creado_en = fields.Str(data_key="creadoEn", allow_none=True)
     confirmado_en = fields.Str(data_key="confirmadoEn", allow_none=True)
     actualizado_en = fields.Str(data_key="actualizadoEn", allow_none=True)
+    # Entrada 0.0.181
+    guia = fields.Str(data_key="guia", allow_none=True)
+    url_rastreo = fields.Str(data_key="urlRastreo", allow_none=True)
+    transportadora = fields.Str(data_key="transportadora", allow_none=True)
+    puede_rechazar = fields.Bool(data_key="puedeRechazar")
+    historial = fields.List(fields.Nested(EventoEnvioSchema), data_key="historial")
+    aviso_agencia_estado = fields.Str(data_key="avisoAgenciaEstado", allow_none=True)
+    aviso_agencia_en = fields.Str(data_key="avisoAgenciaEn", allow_none=True)
+    aviso_agencia_detalle = fields.Str(data_key="avisoAgenciaDetalle", allow_none=True)
+    venta_entregada_en = fields.Str(data_key="ventaEntregadaEn", allow_none=True)
+    pedidos_de_la_venta = fields.List(fields.Nested(PedidoDeLaVentaSchema), data_key="pedidosDeLaVenta")
 
 
 crear_pedido_input_schema = CrearPedidoInputSchema()

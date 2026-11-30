@@ -164,20 +164,23 @@ class PedidoRepository:
                 return dict(zip(cols, row))
 
     @staticmethod
-    def insertar_externo(id_local: int, id_rocketfy: int, estado_local: str, status_id: Optional[int], payload: dict) -> bool:
+    def insertar_externo(
+        id_local: int, id_rocketfy: int, estado_local: str, status_id: Optional[int], payload: dict, lead_id: Optional[int] = None
+    ) -> bool:
         """Guarda un pedido que el dueño creó en el panel de Rocketfy (no lo creó este sistema). Devuelve False si ese id_local
-        o ese id_rocketfy ya existían (no se pisa nada): el llamador prueba otro id_local o avisa que ya estaba registrado."""
+        o ese id_rocketfy ya existían (no se pisa nada): el llamador prueba otro id_local o avisa que ya estaba registrado.
+        `lead_id`: la venta a la que pertenece (migración 041; una venta puede tener varios pedidos)."""
         with get_connection() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     """
                     insert into pedidos (id_local, id_rocketfy, estado_local, status_id_rocketfy, payload_creacion,
-                                         confirmado_en, actualizado_en)
-                    values (%s, %s, %s, %s, %s, case when %s = 'confirmado' then now() end, now())
+                                         confirmado_en, actualizado_en, lead_id)
+                    values (%s, %s, %s, %s, %s, case when %s = 'confirmado' then now() end, now(), %s)
                     on conflict do nothing
                     """,
                     (id_local, id_rocketfy, estado_local, status_id,
-                     Json(payload, dumps=lambda o: json.dumps(o, default=str)), estado_local),
+                     Json(payload, dumps=lambda o: json.dumps(o, default=str)), estado_local, lead_id),
                 )
                 return cur.rowcount == 1
 
@@ -215,3 +218,54 @@ class PedidoRepository:
                 )
                 cols = [d[0] for d in cur.description]
                 return [dict(zip(cols, fila)) for fila in cur.fetchall()]
+
+
+    # ------------------------------------------------------------------
+    # Recorrido del paquete y pedidos de una misma venta (migración 041, entrada 0.0.181)
+    # ------------------------------------------------------------------
+    @staticmethod
+    def historial(id_rocketfy: int) -> list:
+        """Todos los avisos que Rocketfy mandó por el webhook para ese pedido (el recorrido del paquete), del más reciente al
+        más antiguo. Cada uno trae el estado, el detalle, la guía y el enlace de rastreo de la transportadora."""
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    select status_id, event_date, recibido_en, payload from webhook_events
+                    where id_rocketfy = %s order by event_date desc nulls last, id desc
+                    """,
+                    (id_rocketfy,),
+                )
+                cols = [d[0] for d in cur.description]
+                return [dict(zip(cols, fila)) for fila in cur.fetchall()]
+
+    @staticmethod
+    def de_la_venta(lead_id: int) -> list:
+        """Los pedidos de Rocketfy de una misma venta (Rocketfy separa un pedido cuando los productos son de proveedores
+        distintos), del más antiguo al más nuevo."""
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    f"select {_COLUMNAS}, lead_id from pedidos where lead_id = %s order by creado_en, id_local", (lead_id,)
+                )
+                cols = [d[0] for d in cur.description]
+                return [dict(zip(cols, fila)) for fila in cur.fetchall()]
+
+    @staticmethod
+    def datos_del_aviso(id_local: int) -> Optional[dict]:
+        """La venta del pedido y su aviso «en agencia» (la columna lead_id y aviso_agencia_* de la migración 041)."""
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    select p.lead_id, p.aviso_agencia_estado, p.aviso_agencia_en, p.aviso_agencia_detalle, v.entregada_en
+                    from pedidos p left join ventas v on v.lead_id = p.lead_id
+                    where p.id_local = %s
+                    """,
+                    (id_local,),
+                )
+                fila = cur.fetchone()
+                if fila is None:
+                    return None
+                cols = [d[0] for d in cur.description]
+                return dict(zip(cols, fila))

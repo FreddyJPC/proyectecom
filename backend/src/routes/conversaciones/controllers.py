@@ -205,7 +205,9 @@ def registrar_pedido_rocketfy(conversacion_id: int):
         return jsonify(error="Datos inválidos.", detalle=exc.messages), 422
     usuario = (getattr(g, "usuario", None) or {}).get("email")
     try:
-        resultado = PedidoExternoService().registrar(conversacion_id, datos["id_rocketfy"], usuario)
+        resultado = PedidoExternoService().registrar(
+            conversacion_id, datos["id_rocketfy"], usuario, adicional=datos.get("adicional", False)
+        )
     except ConversacionNoEncontradaError as exc:
         return jsonify(error=str(exc)), 404
     except (SinPedidoEnCursoError, PedidoYaCerradoError, PedidoExternoInvalidoError) as exc:

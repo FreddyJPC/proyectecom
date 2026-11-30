@@ -42,6 +42,34 @@ export type PedidoDetalle = {
   creadoEn: string | null;
   confirmadoEn: string | null;
   actualizadoEn: string | null;
+  /** Entrada 0.0.181: recorrido del paquete (avisos del webhook de Rocketfy), guía y rastreo. */
+  guia: string | null;
+  urlRastreo: string | null;
+  transportadora: string | null;
+  /** Rocketfy solo deja rechazar antes de «Preparado» (desde ahí la guía puede imprimirse). */
+  puedeRechazar: boolean;
+  historial: EventoEnvio[];
+  /** Aviso al cliente «ya está en la agencia»: enviado / fallido / omitido / reservado. */
+  avisoAgenciaEstado: string | null;
+  avisoAgenciaEn: string | null;
+  avisoAgenciaDetalle: string | null;
+  ventaEntregadaEn: string | null;
+  /** Otros pedidos de Rocketfy de la misma venta (Rocketfy separa los productos de proveedores distintos). */
+  pedidosDeLaVenta: PedidoDeLaVenta[];
+};
+
+export type EventoEnvio = {
+  statusId: number | null;
+  estado: string | null;
+  detalle: string | null;
+  fecha: string | null;
+};
+
+export type PedidoDeLaVenta = {
+  idLocal: number;
+  idRocketfy: number | null;
+  statusIdRocketfy: number | null;
+  total: string | null;
 };
 
 export type PedidosListado = {

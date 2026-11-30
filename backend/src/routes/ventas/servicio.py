@@ -65,6 +65,10 @@ class VentasService:
                 lead.get("id"),
             )
 
+    def agregar_pedido_adicional(self, lead_id: int, id_rocketfy: int, total: Decimal) -> bool:
+        """Otro pedido de Rocketfy de la misma venta (entrada 0.0.181): ver `VentasRepository.agregar_pedido_adicional`."""
+        return self._repo.agregar_pedido_adicional(lead_id, id_rocketfy, total)
+
     def cerrar_manual(
         self,
         lead: Dict[str, Any],

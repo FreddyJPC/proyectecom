@@ -1044,6 +1044,10 @@ class LeadRepository:
                     """,
                     (id_pedido_local, id_pedido_rocketfy, lead_id),
                 )
+                # El pedido queda unido a su venta (migración 041): así una venta puede tener varios pedidos de Rocketfy.
+                cur.execute(
+                    "update pedidos set lead_id = %s where id_local = %s and lead_id is null", (lead_id, id_pedido_local)
+                )
                 fijar_temperatura(cur, lead_id, GANADO, ORIGEN_REGLA, "Pedido despachado por Rocketfy")
 
     @staticmethod

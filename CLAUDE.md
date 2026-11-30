@@ -74,6 +74,11 @@ Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
   manda sobre los hechos y estos sobre Victoria; «ganado» lo pone la venta, nunca la IA. **Nunca escribirle a un cliente por
   iniciativa propia sin pasar por el seguimiento (`jobs/seguimiento`)**: respeta «no contactar», un envío de cada tipo por
   contacto de por vida, tope y horario, y viene apagado. No crear ni cambiar plantillas de Meta sin el visto bueno de Freddy al texto.
+  **Única excepción aprobada (entrada 0.0.181):** el aviso del envío «ya está en la agencia» (`routes/webhooks/aviso_agencia.py`,
+  plantilla `pedido_en_agencia`): una vez por pedido, nunca a «no contactar», con interruptor `entrega.avisar_cliente_en_agencia`.
+- **Una venta, varios pedidos (entrada 0.0.181):** Rocketfy separa los productos de proveedores distintos; cada pedido es una fila de
+  `pedidos` con `lead_id`. El segundo se une SOLO con «Unir otro pedido de esta venta» (`adicional=true`); la venta queda entregada
+  (`ventas.entregada_en`) cuando todos sus pedidos lo están. «Rechazar» solo antes de «Preparado» (estados 1, 2, 11, 12, 14).
 - **Victoria (ADR-018):** es parte del equipo; nunca dice que es un bot ni «le paso con un humano»: dice «un asesor» (si el cliente pregunta en
   serio si es una persona o un sistema, no lo niega). Solo habla del negocio. Toda salida a un asesor va por `pasar_a_asesor` (con `tipo` y
   `motivo`) y queda en `victoria_aprendizaje`; anotar nunca frena una venta. Victoria **nunca nombra ni confirma una agencia de Servientrega**:
@@ -126,7 +131,7 @@ PostgreSQL 16 (`/usr/lib/postgresql/16/bin`):
    `WHATSAPP_WEBHOOK_VERIFY_TOKEN=token-secreto-de-prueba`, y
    `SUPABASE_DB_URL=postgresql://postgres@localhost:5433/postgres`.
 4. `python tools/apply_migrations.py` y luego `python -m pytest -q`
-   desde `backend/`. Estado actual: **2825 tests pasando**.
+   desde `backend/`. Estado actual: **2883 tests pasando**.
 
 **Interfaz (frontend)** — sistema de diseño definido en ADR-009
 - Colores y estados **solo con tokens** de `src/app/globals.css` (`bg-primary`,
@@ -314,6 +319,8 @@ posible y rotarlos.
 - **«Enviar un archivo» (entrada 0.0.177) — DESPLEGADO 2026-11-23 (PR #57; Railway `7887e46e`, Vercel `dpl_GuspBfVW…`; reversa: Railway `f7a173ea`, Vercel `dpl_FBKXsDEp…`):** desde la conversación, fotos, PDF, Word, Excel, PowerPoint y videos MP4 (tipo por contenido, límites de WhatsApp; se suben y se envían por id). Ruta `POST /conversaciones/<id>/archivo`.
 - **Victoria tras la primera prueba (entrada 0.0.179) — DESPLEGADO 2026-11-29 (PR #58; migración **040** aplicada antes del código: 40 migraciones; Railway `0b1b6d63`, Vercel `dpl_5c5STXmp…`; reversa: Railway `7887e46e`, Vercel `dpl_GuspBfVW…`, las columnas nuevas no estorban al código viejo):** modo de entrega «Solo agencia», mensaje fijo de datos (cédula, celular, correo opcional), precio por transferencia al presentar, «ciudad», sección «Sobre AzoShop» y seguimiento arreglado. **No probado con la IA real** (pendiente #92). Análisis de la prueba: `docs/ANALISIS_PRUEBA_SET3EN1_2026-11-21.md`.
 - **Nunca negar un producto y precio «del anuncio» (entrada 0.0.180) — DESPLEGADO 2026-11-30 (PR #59, sin migración; Railway `7752b431`, Vercel `dpl_paKv4fS9…`; reversa: Railway `0b1b6d63`, Vercel `dpl_5c5STXmp…`):** si el cliente pide un producto que no está publicado, Victoria no dice «no lo tenemos»: pasa al asesor (`otros_productos`); un precio que «decía el anuncio» se aclara una vez y, si insiste, pasa al asesor (`fuera_de_reglas`). **No probado con la IA real.**
+- **Aviso «ya está en la agencia», recorrido del paquete y una venta con varios pedidos (entrada 0.0.181) — en preparación:** migración **041**,
+  plantilla `pedido_en_agencia` creada en Meta el 2026-11-30 (en revisión), 87 parámetros. Falta unir los dos pedidos de Ivan desde el panel.
 - Código listo para desplegar: firma del webhook de WhatsApp, jobs bajo
   gunicorn (`ENABLE_SCHEDULER`), `gunicorn.conf.py`, `/health`.
 - **Pendiente:** crear el servicio en Railway y cargar variables, desplegar el

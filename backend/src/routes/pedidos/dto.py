@@ -1,6 +1,6 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 
 @dataclass
@@ -100,3 +100,15 @@ class PedidoDetalleDTO:
     creado_en: Optional[str]
     confirmado_en: Optional[str]
     actualizado_en: Optional[str]
+    # Entrada 0.0.181: el recorrido del paquete (avisos del webhook), la guía, si todavía se puede rechazar, el aviso al
+    # cliente «ya está en la agencia» y los otros pedidos de la misma venta.
+    guia: Optional[str] = None
+    url_rastreo: Optional[str] = None
+    transportadora: Optional[str] = None
+    puede_rechazar: bool = False
+    historial: List[Dict[str, Any]] = field(default_factory=list)
+    aviso_agencia_estado: Optional[str] = None
+    aviso_agencia_en: Optional[str] = None
+    aviso_agencia_detalle: Optional[str] = None
+    venta_entregada_en: Optional[str] = None
+    pedidos_de_la_venta: List[Dict[str, Any]] = field(default_factory=list)

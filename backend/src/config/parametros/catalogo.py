@@ -1110,6 +1110,49 @@ CATALOGO: Tuple[Parametro, ...] = (
         defecto=True,
         aplica=APLICA_SIGUIENTE_MENSAJE,
     ),
+    # Entrada 0.0.181 (pedido de Freddy, 2026-11-30): el aviso al CLIENTE cuando su paquete llega a la agencia.
+    Parametro(
+        clave="entrega.avisar_cliente_en_agencia",
+        grupo="entrega",
+        nombre="Avisarle al cliente cuando su paquete llega a la agencia",
+        para_que_sirve=(
+            "Cuando Rocketfy marca un pedido como «Recogida en Agencia», el sistema le manda al cliente por WhatsApp la plantilla "
+            "aprobada en Meta con su nombre, la agencia, el número de guía y el enlace de rastreo de Servientrega. Se manda una sola "
+            "vez por pedido (si Rocketfy separó la venta en dos pedidos, llega un aviso por cada guía) y nunca a quien pidió que no "
+            "lo contacten. Si no se puede enviar, te avisa por Telegram para que le escribas tú."
+        ),
+        tipo=TIPO_BOOLEANO,
+        defecto=True,
+        aplica=APLICA_SIGUIENTE_MENSAJE,
+    ),
+    Parametro(
+        clave="entrega.plantilla_en_agencia",
+        grupo="entrega",
+        nombre="Plantilla del aviso «ya está en la agencia»",
+        para_que_sirve=(
+            "El nombre exacto de la plantilla aprobada en Meta (solo minúsculas, números y guion bajo). Debe tener 4 variables, en "
+            "este orden: nombre del cliente, agencia, número de guía y enlace de rastreo."
+        ),
+        tipo=TIPO_TEXTO,
+        defecto="pedido_en_agencia",
+        largo_maximo=100,
+        aplica=APLICA_SIGUIENTE_MENSAJE,
+    ),
+    Parametro(
+        clave="entrega.horas_maximas_aviso_agencia",
+        grupo="entrega",
+        nombre="Avisar solo si el paquete llegó hace poco",
+        para_que_sirve=(
+            "El aviso al cliente solo sale si Rocketfy marcó «Recogida en Agencia» hace menos de estas horas. Así, un aviso que "
+            "llega tarde (o un pedido viejo que unes a una venta) no le escribe al cliente algo que ya sabe."
+        ),
+        tipo=TIPO_ENTERO,
+        defecto=48,
+        minimo=1,
+        maximo=168,
+        unidad="horas",
+        aplica=APLICA_SIGUIENTE_MENSAJE,
+    ),
     # ------------------------------------------------------------ Precios (ADR-017)
     Parametro(
         clave="precios.varios_productos",

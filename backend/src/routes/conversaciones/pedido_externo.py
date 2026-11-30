@@ -15,6 +15,12 @@ Aquí el dueño une ese pedido a la conversación:
      pasa a «despachado» (y a «ganado», como cuando lo crea Victoria), se guarda la foto de la venta para los reportes y queda
      una nota interna en la conversación.
 
+Una venta con VARIOS pedidos (entrada 0.0.181, caso de Ivan): Rocketfy separa en pedidos distintos los productos de
+proveedores distintos. Después de unir el primero, el dueño puede unir los demás con «Unir otro pedido de esta venta»
+(`adicional=True`): mismas verificaciones (existe en Rocketfy, mismo teléfono, no estaba registrado), el pedido queda en
+`pedidos` con su venta (`lead_id`), su total se suma a la venta y el lead no cambia (sigue «despachado»). Sin ese paso
+explícito una venta ya despachada nunca recibe otro pedido (ADR-007).
+
 Nunca crea nada en Rocketfy: solo lee (`/orders/getInfo`). Lo que no coincide con lo acordado en el chat (el total, la ciudad)
 no frena el registro: se devuelve como aviso para que el dueño lo revise.
 """
@@ -121,15 +127,23 @@ class PedidoExternoService:
         return resultado
 
     # ------------------------------------------------------------------
-    def registrar(self, conversacion_id: int, id_rocketfy: int, usuario: Optional[str] = None) -> Dict[str, Any]:
+    def registrar(
+        self, conversacion_id: int, id_rocketfy: int, usuario: Optional[str] = None, adicional: bool = False
+    ) -> Dict[str, Any]:
         conversacion = self._conversacion(conversacion_id)
         lead = self._leads.obtener_por_conversacion(conversacion_id)
         if lead is None:
             raise SinPedidoEnCursoError("Esta conversación no tiene una venta en curso a la que unir el pedido.")
-        if lead.get("estado") in ESTADOS_SIN_PEDIDO_NUEVO:
-            # Nunca dos pedidos para la misma venta (ADR-007).
+        if adicional:
+            if lead.get("estado") != "despachado" or not lead.get("id_pedido_rocketfy"):
+                raise PedidoYaCerradoError(
+                    "Esta venta todavía no tiene su primer pedido: únelo primero con «Ya hice el pedido en Rocketfy»."
+                )
+        elif lead.get("estado") in ESTADOS_SIN_PEDIDO_NUEVO:
+            # Nunca dos pedidos para la misma venta sin pedirlo expresamente (ADR-007).
             raise PedidoYaCerradoError(
-                "Esta venta ya tiene un pedido (o la gestionas tú, o se canceló): no se une otro."
+                "Esta venta ya tiene un pedido (o la gestionas tú, o se canceló). Si Rocketfy la separó en varios pedidos, "
+                "usa «Unir otro pedido de esta venta»."
             )
 
         producto = self._productos.obtener_por_sku(lead["producto_sku"]) if lead.get("producto_sku") else None
@@ -170,7 +184,10 @@ class PedidoExternoService:
         estado_local = "confirmado" if orden.get("confirmed_at") else "creado"
         status_id = self._pedidos.ultimo_status_avisado(id_rocketfy)
 
-        id_local = self._guardar(id_rocketfy, estado_local, status_id, payload)
+        id_local = self._guardar(id_rocketfy, estado_local, status_id, payload, lead["id"])
+
+        if adicional:
+            return self._completar_adicional(conversacion_id, lead, id_local, id_rocketfy, estado_local, payload, total)
 
         # Desde aquí el pedido YA está guardado: lo que falle después se registra, no se responde error (se reintentaría y se
         # intentaría guardar otra vez).
@@ -204,11 +221,31 @@ class PedidoExternoService:
             raise PedidoExternoInvalidoError(f"Rocketfy no devolvió los datos del pedido {id_rocketfy}. Revisa el número.")
         return orden
 
-    def _guardar(self, id_rocketfy: int, estado_local: str, status_id: Optional[int], payload: dict) -> int:
+    def _completar_adicional(
+        self, conversacion_id: int, lead: dict, id_local: int, id_rocketfy: int, estado_local: str, payload: dict,
+        total: Optional[Decimal],
+    ) -> Dict[str, Any]:
+        """El pedido adicional YA está guardado con su venta: se suma su total a la venta y se deja la nota. Lo que falle aquí
+        se registra, no se responde error (un reintento intentaría guardarlo otra vez)."""
+        if total is not None:
+            try:
+                self._ventas.agregar_pedido_adicional(lead["id"], id_rocketfy, total)
+            except Exception:  # noqa: BLE001
+                logger.exception("Pedido adicional %s registrado pero no se pudo sumar a su venta", id_rocketfy)
+        self._dejar_nota(conversacion_id, id_rocketfy, adicional=True)
+        avisos = [
+            "Su total se sumó a la venta. Rocketfy no dice qué productos lleva este pedido: el costo de la venta queda "
+            "«sin dato» y su ganancia no se calcula."
+        ]
+        if total is None:
+            avisos = ["Rocketfy no devolvió el total de este pedido: no se sumó a la venta."]
+        return {"idLocal": id_local, "idRocketfy": id_rocketfy, "estado": estado_local, "total": payload["total"], "avisos": avisos}
+
+    def _guardar(self, id_rocketfy: int, estado_local: str, status_id: Optional[int], payload: dict, lead_id: int) -> int:
         """`id_local` es la hora en segundos, como en los pedidos que crea Victoria; si choca con otro, se prueba el siguiente."""
         base = int(time.time())
         for desfase in range(20):
-            if self._pedidos.insertar_externo(base + desfase, id_rocketfy, estado_local, status_id, payload):
+            if self._pedidos.insertar_externo(base + desfase, id_rocketfy, estado_local, status_id, payload, lead_id):
                 return base + desfase
             if self._pedidos.obtener_por_id_rocketfy(id_rocketfy) is not None:
                 # Otro clic (o el dueño en otra pestaña) lo registró en este mismo momento.
@@ -237,7 +274,7 @@ class PedidoExternoService:
                         filas[item["sku"]] = fila
         return filas
 
-    def _dejar_nota(self, conversacion_id: int, id_rocketfy: int) -> None:
+    def _dejar_nota(self, conversacion_id: int, id_rocketfy: int, adicional: bool = False) -> None:
         """Nota interna en el chat (el cliente nunca la ve): el dueño la ve en el historial y, si le devuelve la conversación a
         Victoria, ella sabe que el pedido ya existe y no crea otro."""
         try:
@@ -245,6 +282,10 @@ class PedidoExternoService:
                 conversacion_id=conversacion_id,
                 rol="sistema",
                 contenido=(
+                    f"[Aviso interno del sistema, no lo escribió el cliente: el dueño unió a esta venta OTRO pedido hecho a mano "
+                    f"en el panel de Rocketfy (pedido {id_rocketfy}; Rocketfy separa los productos de proveedores distintos). "
+                    f"La venta ya está cerrada: no crees otro pedido.]"
+                    if adicional else
                     f"[Aviso interno del sistema, no lo escribió el cliente: el dueño creó el pedido de este cliente a mano en el "
                     f"panel de Rocketfy (pedido {id_rocketfy}) y lo registró aquí. La venta ya está cerrada: no crees otro pedido.]"
                 ),

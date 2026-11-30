@@ -9,12 +9,14 @@ controlador ya respondió (o está por responder) 200 en cuanto la
 autenticación fue válida.
 """
 import logging
-from typing import Optional
+import threading
+from typing import Callable, Optional
 
 from src.config.parametros import parametros
 from src.integrations.rocketfy.constants import RocketfyStatus
 from src.notifications import LoggingNotificationChannel, NotificationMessage, NotificationService
 
+from .aviso_agencia import AvisoAgencia, ResultadoAviso
 from .repository import WebhookRepository
 
 logger = logging.getLogger(__name__)
@@ -27,10 +29,29 @@ EVENTOS_PARA_EQUIPO = {RocketfyStatus.NOVEDAD, RocketfyStatus.DEVUELTO_EN_TRANSI
 
 
 class WebhookService:
-    def __init__(self, repo: Optional[WebhookRepository] = None, notificador: Optional[NotificationService] = None, telegram=None):
+    def __init__(
+        self,
+        repo: Optional[WebhookRepository] = None,
+        notificador: Optional[NotificationService] = None,
+        telegram=None,
+        aviso_agencia: Optional[AvisoAgencia] = None,
+        ventas=None,
+        en_segundo_plano: Optional[Callable[[Callable[[], None]], None]] = None,
+    ):
         self._repo = repo or WebhookRepository()
         self._notificador = notificador or NotificationService(LoggingNotificationChannel())
         self._telegram_fijo = telegram
+        self._aviso_agencia = aviso_agencia or AvisoAgencia(self._repo)
+        self._ventas_fijo = ventas
+        # El aviso al cliente llama a Meta: se hace fuera de la respuesta al webhook (Rocketfy exige respuesta en < 10 s).
+        self._en_segundo_plano = en_segundo_plano or (lambda tarea: threading.Thread(target=tarea, daemon=True).start())
+
+    def _ventas(self):
+        if self._ventas_fijo is None:
+            from src.routes.ventas.repository import VentasRepository  # perezoso: evita importar ventas al arrancar el webhook
+
+            self._ventas_fijo = VentasRepository()
+        return self._ventas_fijo
 
     def _telegram(self):
         if self._telegram_fijo is None:
@@ -73,7 +94,16 @@ class WebhookService:
 
         self._repo.actualizar_estado_pedido(id_rocketfy=order_id, status_id=status_id)
         self._repo.marcar_procesado(id_rocketfy=order_id, status_id=status_id, event_date=event_date)
+        if status_id == RocketfyStatus.ENTREGADO:
+            self._marcar_venta_entregada(order_id)
         self._notificar_si_aplica(order_id, status_id, payload)
+
+    def _marcar_venta_entregada(self, order_id: int) -> None:
+        """Entrada 0.0.181: la venta pasa a entregada cuando TODOS sus pedidos lo están (antes se quedaba «despachada»)."""
+        try:
+            self._ventas().marcar_entregada_si_corresponde(order_id)
+        except Exception:  # noqa: BLE001 — nunca rompe el webhook
+            logger.exception("No se pudo marcar la venta del pedido %s como entregada", order_id)
 
     def _notificar_si_aplica(self, order_id: int, status_id, payload: dict) -> None:
         try:
@@ -86,7 +116,7 @@ class WebhookService:
             return
 
         if estado == RocketfyStatus.RECOGIDA_EN_AGENCIA:
-            self._avisar_paquete_en_agencia(order_id)
+            self._en_segundo_plano(lambda: self._paquete_en_agencia(order_id, payload))
             return
 
         if estado in EVENTOS_PARA_EQUIPO:
@@ -116,9 +146,18 @@ class WebhookService:
             )
         )
 
-    def _avisar_paquete_en_agencia(self, order_id: int) -> None:
-        """El paquete espera en una oficina de Servientrega (estado 23): se avisa al dueño por Telegram para que le recuerde al
-        cliente retirarlo antes de que lo devuelvan (entrada 0.0.140). El aviso automático al cliente queda pendiente (#84)."""
+    def _paquete_en_agencia(self, order_id: int, payload: dict) -> None:
+        """El paquete espera en una oficina de Servientrega (estado 23): primero se le avisa al cliente (plantilla de Meta,
+        entrada 0.0.181) y después al dueño por Telegram, con el resultado de ese aviso."""
+        try:
+            resultado = self._aviso_agencia.avisar(order_id, payload)
+        except Exception:  # noqa: BLE001
+            logger.exception("Fallo inesperado avisando al cliente el paquete en agencia", extra={"order_id": order_id})
+            resultado = ResultadoAviso("fallido", "error inesperado del sistema")
+        self._avisar_paquete_en_agencia(order_id, resultado)
+
+    def _avisar_paquete_en_agencia(self, order_id: int, resultado: Optional[ResultadoAviso] = None) -> None:
+        """Aviso al dueño por Telegram (entrada 0.0.140), con lo que pasó con el aviso al cliente."""
         if not parametros.valor("entrega.avisar_paquete_en_agencia"):
             return
         datos = self._repo.obtener_datos_pedido(order_id) or {}
@@ -130,7 +169,8 @@ class WebhookService:
                 "📦 Paquete esperando en agencia",
                 f"El pedido {order_id} de {cliente} ({telefono}) ya está en la agencia de Servientrega"
                 + (f" ({lugar})" if lugar else "")
-                + ". Recuérdale retirarlo con su cédula antes de que lo devuelvan.",
+                + ". "
+                + ((resultado.para_el_dueno() if resultado else "") or "Recuérdale retirarlo con su cédula antes de que lo devuelvan."),
             )
         except Exception:  # noqa: BLE001 — un aviso que falla no puede romper el webhook (siempre responde 200)
             logger.warning("No se pudo avisar por Telegram el paquete en agencia", exc_info=True, extra={"order_id": order_id})
