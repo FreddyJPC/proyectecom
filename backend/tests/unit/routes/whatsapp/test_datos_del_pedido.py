@@ -162,8 +162,27 @@ class TestInstrucciones:
 
     def test_responde_sola_las_preguntas_de_confianza_y_los_otros_productos(self):
         assert "## Sobre AzoShop (respuestas que ya sabes)" in PROMPT
-        assert "enviamos a todo el país por Servientrega" in PROMPT and "tipo otros_productos" in PROMPT
+        assert "enviamos a todo el país por Servientrega" in PROMPT and "tipo\n  otros_productos" in PROMPT
         assert "No uses\n  pasar_a_asesor por eso." in PROMPT
 
     def test_con_la_ubicacion_pregunta_la_ciudad_una_sola_vez(self):
         assert "pregúntasela UNA sola vez" in PROMPT and "nunca insistas" in PROMPT
+
+
+class TestNuncaNegarUnProducto:
+    """Conversación de Ivan (entrada 0.0.180): pidió tablas de picar, que no estaban publicadas; el dueño las vendió buscándolas en
+    Rocketfy. Victoria nunca debe decir «no lo tenemos»: pasa al asesor (tipo otros_productos)."""
+
+    def test_un_producto_que_no_esta_publicado_no_se_niega(self):
+        leads = LeadsConEntrega({1: {}})
+        respuesta = _usar(_herramientas(leads), "ver_ficha_producto", producto_sku="Tabla de picar de acero")
+        assert "NUNCA le digas que no lo tenemos" in respuesta and "otros_productos" in respuesta
+
+    def test_al_registrar_un_producto_que_no_existe_tampoco(self):
+        leads = LeadsConEntrega({1: {}})
+        respuesta = _usar(_herramientas(leads), "registrar_producto", producto_sku="TABLA-X", producto_nombre="Tabla de picar")
+        assert "NUNCA le digas que no lo tenemos" in respuesta and "producto_sku" not in leads.leads[1]
+
+    def test_las_instrucciones_lo_dicen_y_el_precio_del_anuncio_se_aclara_una_vez(self):
+        assert "nunca le digas que no lo tenemos ni que no hay catálogo" in PROMPT
+        assert "aclárale\n  UNA vez" in PROMPT and "tipo\n  fuera_de_reglas" in PROMPT
