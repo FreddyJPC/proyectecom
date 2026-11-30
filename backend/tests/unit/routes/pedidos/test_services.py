@@ -65,6 +65,16 @@ class FakePedidoRepository:
     def marcar_rechazado(self, id_local):
         self.tabla[id_local]["estado_local"] = "rechazado"
 
+    # Entrada 0.0.181: recorrido del paquete, aviso en agencia y pedidos de la misma venta.
+    def historial(self, id_rocketfy):
+        return getattr(self, "eventos", {}).get(id_rocketfy, [])
+
+    def datos_del_aviso(self, id_local):
+        return getattr(self, "avisos", {}).get(id_local)
+
+    def de_la_venta(self, lead_id):
+        return [f for f in self.tabla.values() if f.get("lead_id") == lead_id]
+
     def listar(self, estado=None, limit=20, offset=0):
         filas = list(self.tabla.values())
         if estado:
@@ -489,3 +499,73 @@ class TestObtenerDetalle:
         assert detalle.nombre_cliente == "Maria"
         assert detalle.total == Decimal("49.90")
         assert detalle.lineas == [LineaPedidoDTO(sku="SKU-1", nombre="Producto", cantidad=2)]
+
+
+class TestRecorridoYRechazo:
+    """Entrada 0.0.181: el detalle trae el recorrido del paquete con la guía, y «Rechazar» solo vale antes de «Preparado» (desde
+    ahí Rocketfy puede imprimir la guía y ya no deja rechazar por sistema)."""
+
+    def _evento(self, status_id, fecha, **payload):
+        from datetime import datetime, timezone
+
+        base = {"status_name": f"Estado {status_id}", "details": f"detalle {status_id}", "shipping_company": "Servientrega"}
+        base.update(payload)
+        return {"status_id": status_id, "event_date": datetime.fromisoformat(fecha).replace(tzinfo=timezone.utc),
+                "recibido_en": None, "payload": base}
+
+    def test_historial_guia_y_enlace_de_rastreo(self, catalogo_real):
+        repo = FakePedidoRepository()
+        _pedido_creado(repo)
+        repo.eventos = {9315702: [
+            self._evento(23, "2026-11-25T21:25:16", tracking_code="186327440", tracking_url="https://servientrega/186327440"),
+            self._evento(2, "2026-11-23T14:17:10", tracking_code=None),
+        ]}
+        detalle = PedidoService(client=MagicMock(), catalogo=catalogo_real, repo=repo).obtener_detalle(100245)
+        assert [h["status_id"] for h in detalle.historial] == [23, 2]
+        assert detalle.historial[0] == {"status_id": 23, "estado": "Estado 23", "detalle": "detalle 23", "fecha": "2026-11-25T21:25:16+00:00"}
+        assert detalle.guia == "186327440" and detalle.url_rastreo == "https://servientrega/186327440"
+        assert detalle.transportadora == "Servientrega"
+
+    def test_sin_avisos_no_hay_guia(self, catalogo_real):
+        repo = FakePedidoRepository()
+        _pedido_creado(repo)
+        detalle = PedidoService(client=MagicMock(), catalogo=catalogo_real, repo=repo).obtener_detalle(100245)
+        assert detalle.historial == [] and detalle.guia is None and detalle.puede_rechazar
+
+    def test_aviso_al_cliente_y_otros_pedidos_de_la_venta(self, catalogo_real):
+        from datetime import datetime, timezone
+
+        repo = FakePedidoRepository()
+        _pedido_creado(repo)
+        _pedido_creado(repo, id_local=100246, id_rocketfy=9315703, total="37.50")
+        repo.tabla[100245]["lead_id"] = repo.tabla[100246]["lead_id"] = 32
+        repo.avisos = {100245: {"lead_id": 32, "aviso_agencia_estado": "enviado", "aviso_agencia_en": datetime(2026, 11, 25, tzinfo=timezone.utc),
+                                "aviso_agencia_detalle": "guía 1", "entregada_en": None}}
+        detalle = PedidoService(client=MagicMock(), catalogo=catalogo_real, repo=repo).obtener_detalle(100245)
+        assert detalle.aviso_agencia_estado == "enviado" and detalle.aviso_agencia_en.startswith("2026-11-25")
+        assert detalle.pedidos_de_la_venta == [{"id_local": 100246, "id_rocketfy": 9315703, "status_id_rocketfy": None, "total": "37.50"}]
+
+    @pytest.mark.parametrize("status_id,se_puede", [(None, True), (2, True), (11, True), (4, False), (5, False), (6, False),
+                                                    (23, False), (8, False)])
+    def test_rechazar_solo_antes_de_preparado(self, catalogo_real, status_id, se_puede):
+        from src.routes.pedidos.exceptions import PedidoNoRechazableError
+
+        client = MagicMock()
+        repo = FakePedidoRepository()
+        _pedido_creado(repo)
+        repo.tabla[100245]["status_id_rocketfy"] = status_id
+        service = PedidoService(client=client, catalogo=catalogo_real, repo=repo)
+        assert service.obtener_detalle(100245).puede_rechazar is se_puede
+        if se_puede:
+            service.rechazar(100245)
+            client.rechazar_pedido.assert_called_once()
+        else:
+            with pytest.raises(PedidoNoRechazableError, match="soporte de Rocketfy"):
+                service.rechazar(100245)
+            client.rechazar_pedido.assert_not_called()
+
+    def test_un_pedido_rechazado_no_se_rechaza_otra_vez(self, catalogo_real):
+        repo = FakePedidoRepository()
+        _pedido_creado(repo)
+        repo.tabla[100245]["estado_local"] = "rechazado"
+        assert not PedidoService(client=MagicMock(), catalogo=catalogo_real, repo=repo).obtener_detalle(100245).puede_rechazar

@@ -268,6 +268,19 @@ function PanelDatos({
             }
           />
         )}
+        {/* Rocketfy separó la venta en varios pedidos (productos de proveedores distintos): se unen a la MISMA venta. */}
+        {lead?.estado === "despachado" && lead?.idPedidoRocketfy && (
+          <PedidoRocketfyDialog
+            adicional
+            conversacionId={String(conversacion.id)}
+            onListo={onDatosGuardados}
+            trigger={
+              <Button variant="outline" className="w-full">
+                <PackageCheck /> Unir otro pedido de esta venta
+              </Button>
+            }
+          />
+        )}
       </section>
       )}
 

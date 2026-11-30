@@ -1,6 +1,19 @@
 "use client";
 
-import { CircleSlash, Loader2, MapPin, MessageCircle, Pencil, Phone, ReceiptText, TriangleAlert, Truck, XCircle } from "lucide-react";
+import {
+  CircleSlash,
+  ExternalLink,
+  Loader2,
+  MapPin,
+  MessageCircle,
+  Package,
+  Pencil,
+  Phone,
+  ReceiptText,
+  TriangleAlert,
+  Truck,
+  XCircle,
+} from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -55,6 +68,14 @@ function Bloque({ icon: Icon, titulo, children, className }: { icon: typeof MapP
     </Card>
   );
 }
+
+/** En qué quedó el aviso automático al cliente «tu pedido ya está en la agencia» (entrada 0.0.181). */
+const AVISO_AGENCIA: Record<string, { label: string; variant: "success" | "warning" | "danger" | "info" | "neutral" }> = {
+  enviado: { label: "Enviado", variant: "success" },
+  reservado: { label: "Enviándose", variant: "info" },
+  fallido: { label: "No se pudo enviar", variant: "danger" },
+  omitido: { label: "No se envió", variant: "warning" },
+};
 
 export default function PedidoDetallePage() {
   const { idLocal } = useParams<{ idLocal: string }>();
@@ -147,18 +168,26 @@ export default function PedidoDetallePage() {
 
   const estadoInfo = estadoLocalInfo(pedido.estadoLocal);
   const rocketfyInfo = rocketfyStatusInfo(pedido.statusIdRocketfy);
-  const puedeModificar = pedido.idRocketfy != null;
-  const puedeRechazar = pedido.idRocketfy != null && pedido.estadoLocal !== "rechazado";
+  // Rocketfy solo deja cambiar los datos de un pedido que aún no se confirmó, y rechazarlo antes de «Preparado» (desde ahí la
+  // guía puede imprimirse). Si ya no se puede, el botón no se muestra: un botón que siempre falla solo confunde.
+  const puedeModificar =
+    pedido.idRocketfy != null && pedido.estadoLocal !== "confirmado" && [null, 1, 11, 12].includes(pedido.statusIdRocketfy);
+  const puedeRechazar = pedido.puedeRechazar;
   const telefonoDigitos = pedido.telefono.replace(/\D/g, "");
+  const avisoAgencia = AVISO_AGENCIA[pedido.avisoAgenciaEstado ?? ""];
 
-  const hitos = [
-    { label: "Pedido creado", fecha: pedido.creadoEn, hecho: true },
-    {
-      label: pedido.estadoLocal === "rechazado" ? "Pedido rechazado" : "Confirmado en Rocketfy",
-      fecha: pedido.estadoLocal === "rechazado" ? pedido.actualizadoEn : pedido.confirmadoEn,
-      hecho: pedido.estadoLocal === "rechazado" || Boolean(pedido.confirmadoEn),
-    },
-  ];
+  // Sin avisos de Rocketfy todavía (pedido recién creado o rechazado antes de salir): los dos hitos de siempre.
+  const hitos =
+    pedido.historial.length > 0
+      ? []
+      : [
+          { label: "Pedido creado", fecha: pedido.creadoEn, hecho: true },
+          {
+            label: pedido.estadoLocal === "rechazado" ? "Pedido rechazado" : "Confirmado en Rocketfy",
+            fecha: pedido.estadoLocal === "rechazado" ? pedido.actualizadoEn : pedido.confirmadoEn,
+            hecho: pedido.estadoLocal === "rechazado" || Boolean(pedido.confirmadoEn),
+          },
+        ];
 
   return (
     <>
@@ -183,10 +212,12 @@ export default function PedidoDetallePage() {
           </>
         }
         actions={
+          (puedeModificar || puedeRechazar) && (
           <>
+            {puedeModificar && (
             <Dialog open={dialogAbierto} onOpenChange={abrirDialogo}>
               <DialogTrigger asChild>
-                <Button variant="outline" disabled={!puedeModificar}>
+                <Button variant="outline">
                   <Pencil /> Modificar
                 </Button>
               </DialogTrigger>
@@ -239,10 +270,12 @@ export default function PedidoDetallePage() {
                 </form>
               </DialogContent>
             </Dialog>
+            )}
 
+            {puedeRechazar && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="destructive" disabled={!puedeRechazar || rechazando}>
+                <Button variant="destructive" disabled={rechazando}>
                   <XCircle /> Rechazar
                 </Button>
               </AlertDialogTrigger>
@@ -259,7 +292,9 @@ export default function PedidoDetallePage() {
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
+            )}
           </>
+          )
         }
       />
 
@@ -330,34 +365,107 @@ export default function PedidoDetallePage() {
           </Bloque>
         </div>
 
-        <Bloque icon={Truck} titulo="Seguimiento" className="lg:sticky lg:top-20">
-          <ol className="relative space-y-5 before:absolute before:top-2 before:bottom-2 before:left-[0.6875rem] before:w-px before:bg-border">
-            {hitos.map((h) => (
-              <li key={h.label} className="relative flex gap-3">
-                <span
-                  aria-hidden
-                  className={cn(
-                    "relative z-10 mt-0.5 flex size-[1.4rem] shrink-0 items-center justify-center rounded-full ring-4 ring-card",
-                    h.hecho ? "bg-status-success text-status-success-foreground" : "bg-muted text-muted-foreground",
-                  )}
-                >
-                  <span className={cn("size-2 rounded-full", h.hecho ? "bg-status-success-foreground" : "bg-muted-foreground/50")} />
-                </span>
-                <div>
-                  <p className={cn("text-sm font-medium", !h.hecho && "text-muted-foreground")}>{h.label}</p>
-                  <p className="text-xs text-muted-foreground">{h.hecho ? formatFechaHora(h.fecha) : "Pendiente"}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+        <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-20">
+          <Bloque icon={Truck} titulo="Seguimiento del envío">
+            {pedido.guia && (
+              <div className="mb-5 rounded-lg bg-muted/60 p-3">
+                <p className="text-xs text-muted-foreground">Guía de {pedido.transportadora ?? "la transportadora"}</p>
+                <p className="tabular text-lg font-semibold tracking-tight">{pedido.guia}</p>
+                {pedido.urlRastreo && (
+                  <Button variant="outline" size="sm" className="mt-2 min-h-10" asChild>
+                    <a href={pedido.urlRastreo} target="_blank" rel="noreferrer">
+                      <ExternalLink /> Ver seguimiento
+                    </a>
+                  </Button>
+                )}
+              </div>
+            )}
 
-          <dl className="mt-6 space-y-4 border-t pt-4">
-            <Dato label="Estado en Rocketfy">
-              {rocketfyInfo ? <StatusBadge label={rocketfyInfo.label} variant={rocketfyInfo.variant} /> : "Aún sin estado"}
-            </Dato>
-            <Dato label="Última actualización">{formatFechaHora(pedido.actualizadoEn)}</Dato>
-          </dl>
-        </Bloque>
+            {pedido.historial.length > 0 ? (
+              <ol aria-label="Historial del envío" className="relative space-y-4 before:absolute before:top-2 before:bottom-2 before:left-[0.4375rem] before:w-px before:bg-border">
+                {pedido.historial.map((evento, i) => {
+                  const info = rocketfyStatusInfo(evento.statusId);
+                  return (
+                    <li key={`${evento.statusId}-${evento.fecha}-${i}`} className="relative flex gap-3">
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "relative z-10 mt-1 size-[0.9375rem] shrink-0 rounded-full ring-4 ring-card",
+                          i === 0 ? "bg-primary" : "bg-muted-foreground/40",
+                        )}
+                      />
+                      <div className="min-w-0 space-y-1">
+                        <StatusBadge label={info?.label ?? evento.estado ?? "Estado"} variant={info?.variant ?? "neutral"} />
+                        {evento.detalle && <p className="text-sm">{evento.detalle}</p>}
+                        <p className="text-xs text-muted-foreground">{formatFechaHora(evento.fecha)}</p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : (
+              <ol className="relative space-y-5 before:absolute before:top-2 before:bottom-2 before:left-[0.6875rem] before:w-px before:bg-border">
+                {hitos.map((h) => (
+                  <li key={h.label} className="relative flex gap-3">
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "relative z-10 mt-0.5 flex size-[1.4rem] shrink-0 items-center justify-center rounded-full ring-4 ring-card",
+                        h.hecho ? "bg-status-success text-status-success-foreground" : "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      <span className={cn("size-2 rounded-full", h.hecho ? "bg-status-success-foreground" : "bg-muted-foreground/50")} />
+                    </span>
+                    <div>
+                      <p className={cn("text-sm font-medium", !h.hecho && "text-muted-foreground")}>{h.label}</p>
+                      <p className="text-xs text-muted-foreground">{h.hecho ? formatFechaHora(h.fecha) : "Pendiente"}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+
+            <dl className="mt-6 space-y-4 border-t pt-4">
+              {avisoAgencia && (
+                <Dato label="Aviso al cliente «ya está en la agencia»">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <StatusBadge label={avisoAgencia.label} variant={avisoAgencia.variant} />
+                    <span className="text-xs text-muted-foreground">{formatFechaHora(pedido.avisoAgenciaEn)}</span>
+                  </span>
+                  {pedido.avisoAgenciaEstado !== "enviado" && pedido.avisoAgenciaDetalle && (
+                    <span className="mt-1 block text-xs text-muted-foreground">{pedido.avisoAgenciaDetalle}</span>
+                  )}
+                </Dato>
+              )}
+              {pedido.ventaEntregadaEn && <Dato label="Venta entregada">{formatFechaHora(pedido.ventaEntregadaEn)}</Dato>}
+              <Dato label="Última actualización">{formatFechaHora(pedido.actualizadoEn)}</Dato>
+            </dl>
+          </Bloque>
+
+          {pedido.pedidosDeLaVenta.length > 0 && (
+            <Bloque icon={Package} titulo="Otros pedidos de esta venta">
+              <ul className="divide-y">
+                {pedido.pedidosDeLaVenta.map((otro) => {
+                  const info = rocketfyStatusInfo(otro.statusIdRocketfy);
+                  return (
+                    <li key={otro.idLocal} className="py-2 first:pt-0 last:pb-0">
+                      <Link
+                        href={`/pedidos/${otro.idLocal}`}
+                        className="flex min-h-10 items-center justify-between gap-3 rounded-md text-sm hover:underline"
+                      >
+                        <span className="min-w-0">
+                          <span className="tabular font-medium">Rocketfy #{otro.idRocketfy ?? "—"}</span>
+                          {otro.total && <span className="tabular ml-2 text-muted-foreground">{formatMoney(otro.total)}</span>}
+                        </span>
+                        {info && <StatusBadge label={info.label} variant={info.variant} />}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Bloque>
+          )}
+        </div>
       </div>
     </>
   );

@@ -31,8 +31,21 @@ interface Resultado {
 const OTRO = "otro";
 
 /** «Ya hice el pedido en Rocketfy»: une a esta venta un pedido que el dueño creó a mano en el panel de Rocketfy, para que la
- * venta quede cerrada (sin riesgo de un segundo pedido) y los avisos de Rocketfy lleguen a este cliente. */
-export function PedidoRocketfyDialog({ conversacionId, trigger, onListo }: { conversacionId: string; trigger: ReactNode; onListo: () => void }) {
+ * venta quede cerrada (sin riesgo de un segundo pedido) y los avisos de Rocketfy lleguen a este cliente.
+ *
+ * `adicional` (entrada 0.0.181): «Unir otro pedido de esta venta». Rocketfy separa en varios pedidos los productos de
+ * proveedores distintos; el segundo se une a la MISMA venta y su total se suma. */
+export function PedidoRocketfyDialog({
+  conversacionId,
+  trigger,
+  onListo,
+  adicional = false,
+}: {
+  conversacionId: string;
+  trigger: ReactNode;
+  onListo: () => void;
+  adicional?: boolean;
+}) {
   const [abierto, setAbierto] = useState(false);
   const [lista, setLista] = useState<PedidoSinVincular[] | null>(null);
   const [cargando, setCargando] = useState(false);
@@ -79,12 +92,14 @@ export function PedidoRocketfyDialog({ conversacionId, trigger, onListo }: { con
     try {
       const r = await apiFetch<Resultado>(`/conversaciones/${conversacionId}/pedido-rocketfy`, {
         method: "POST",
-        body: JSON.stringify({ idRocketfy: id }),
+        body: JSON.stringify({ idRocketfy: id, adicional }),
       });
       if (r.avisos.length > 0) {
         toast.warning(`Pedido ${r.idRocketfy} registrado. Revisa:`, { description: r.avisos.join(" "), duration: 12000 });
       } else {
-        toast.success(`Pedido ${r.idRocketfy} registrado.`, { description: "La venta quedó cerrada en el sistema." });
+        toast.success(`Pedido ${r.idRocketfy} registrado.`, {
+          description: adicional ? "Quedó unido a la misma venta." : "La venta quedó cerrada en el sistema.",
+        });
       }
       setAbierto(false);
       onListo();
@@ -102,7 +117,24 @@ export function PedidoRocketfyDialog({ conversacionId, trigger, onListo }: { con
         <form onSubmit={(e) => void registrar(e)} noValidate>
           <DialogHeader>
             <div className="flex items-center gap-1 pr-8">
-              <DialogTitle>Ya hice el pedido en Rocketfy</DialogTitle>
+              <DialogTitle>{adicional ? "Unir otro pedido de esta venta" : "Ya hice el pedido en Rocketfy"}</DialogTitle>
+              {adicional ? (
+                <InfoButton titulo="Venta con varios pedidos">
+                  <p>
+                    Rocketfy separa en pedidos distintos los productos de proveedores distintos (cada uno con su guía). Úsalo para unir a
+                    esta misma venta el otro pedido que creaste para este cliente.
+                  </p>
+                  <ul>
+                    <li>Su total se suma a la venta, así lo cobrado cuadra con lo que recauda Rocketfy.</li>
+                    <li>Los avisos de Rocketfy de ese pedido también llegan a este cliente (con su propia guía).</li>
+                    <li>La venta queda «entregada» cuando todos sus pedidos lo estén.</li>
+                  </ul>
+                  <p>
+                    Rocketfy no dice qué productos lleva ese pedido: el costo de la venta queda «sin dato» y su ganancia no se calcula. Se verifica
+                    que sea del mismo teléfono de este cliente. No crea ni cambia nada en Rocketfy.
+                  </p>
+                </InfoButton>
+              ) : (
               <InfoButton titulo="Pedido hecho a mano">
                 <p>Úsalo cuando creaste el pedido de este cliente directamente en el panel de Rocketfy.</p>
                 <ul>
@@ -115,8 +147,11 @@ export function PedidoRocketfyDialog({ conversacionId, trigger, onListo }: { con
                   cambia nada en Rocketfy.
                 </p>
               </InfoButton>
+              )}
             </div>
-            <DialogDescription>Elige el pedido que creaste para este cliente.</DialogDescription>
+            <DialogDescription>
+              {adicional ? "Elige el otro pedido que Rocketfy creó para este cliente." : "Elige el pedido que creaste para este cliente."}
+            </DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-4 py-4">
@@ -208,7 +243,7 @@ export function PedidoRocketfyDialog({ conversacionId, trigger, onListo }: { con
             </DialogClose>
             <Button type="submit" disabled={guardando || cargando}>
               {guardando ? <Loader2 className="animate-spin" /> : <PackageCheck />}
-              {guardando ? "Registrando…" : "Registrar pedido"}
+              {guardando ? "Registrando…" : adicional ? "Unir pedido" : "Registrar pedido"}
             </Button>
           </DialogFooter>
         </form>

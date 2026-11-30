@@ -17,6 +17,7 @@ from .exceptions import (
     PedidoEnEstadoAmbiguoError,
     PedidoIncompletoError,
     PedidoNoEncontradoError,
+    PedidoNoRechazableError,
     PedidoSinIdRocketfyError,
     RecaudoMinimoNoAlcanzadoError,
     UbicacionNoResueltaError,
@@ -144,7 +145,7 @@ def rechazar_pedido(id_local: int):
         return jsonify(pedido_response_schema.dump(asdict(resultado))), 200
     except PedidoNoEncontradoError as exc:
         return jsonify(error=str(exc)), 404
-    except PedidoSinIdRocketfyError as exc:
+    except (PedidoSinIdRocketfyError, PedidoNoRechazableError) as exc:
         return jsonify(error=str(exc)), 409
     except _ERRORES_ROCKETFY as exc:
         return _responder_error_rocketfy(exc)

@@ -201,6 +201,8 @@ class PedidoRocketfyInputSchema(Schema):
         unknown = EXCLUDE
 
     id_rocketfy = fields.Int(required=True, strict=True, data_key="idRocketfy", validate=validate.Range(min=1, max=10**12))
+    # Entrada 0.0.181: «Unir otro pedido de esta venta» (Rocketfy separó la venta en varios pedidos).
+    adicional = fields.Bool(load_default=False)
 
 
 pedido_rocketfy_input_schema = PedidoRocketfyInputSchema()

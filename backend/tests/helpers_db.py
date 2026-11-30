@@ -39,6 +39,11 @@ def borrar_conversaciones_de_prueba(*ids_externos: str, canal: str = "whatsapp")
                     "delete from lead_historial where lead_id in (select id from leads where conversacion_id = any(%s))",
                     (conversaciones,),
                 )
+                # Migración 041: los pedidos apuntan a su venta (lead); se sueltan antes de borrar el lead.
+                cur.execute(
+                    "update pedidos set lead_id = null where lead_id in (select id from leads where conversacion_id = any(%s))",
+                    (conversaciones,),
+                )
                 cur.execute("delete from leads where conversacion_id = any(%s)", (conversaciones,))
                 cur.execute("delete from conversaciones where id = any(%s)", (conversaciones,))
             if contactos:

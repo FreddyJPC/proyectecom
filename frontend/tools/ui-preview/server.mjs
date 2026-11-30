@@ -56,6 +56,37 @@ const pedidoDetalle = (id) => {
     observacionesTransportista: "Llamar antes de llegar. Entregar solo al cliente.",
     lineas: lineasPor[p.idLocal % lineasPor.length],
     confirmadoEn: p.estadoLocal === "confirmado" ? ago(30 + (1040 - p.idLocal) * 150) : null,
+    ...envioDe(p),
+  };
+};
+
+// Entrada 0.0.181: recorrido del paquete (avisos del webhook), guía, rechazo solo antes de «Preparado», aviso «en agencia»
+// y otros pedidos de la misma venta.
+const PASOS_ENVIO = [
+  [2, "Confirmado - Pendiente de preparación", "Pedido confirmado"], [4, "Preparado", "Pedido preparado"],
+  [5, "Enviado", "Recolectado por Servientrega - 1"], [6, "En ruta", "En tránsito - 1"],
+  [23, "Recogida en Agencia", "Recogida en Agencia - 1"], [8, "Entregado", "Entregado al cliente"],
+];
+const envioDe = (p) => {
+  const st = p.statusIdRocketfy;
+  const hasta = st === 7 ? 3 : st === 3 ? 0 : PASOS_ENVIO.findIndex((x) => x[0] === st);
+  const pasos = hasta < 0 || st == null ? [] : PASOS_ENVIO.slice(0, hasta + 1);
+  if (st === 7) pasos.push([7, "NOVEDAD", "Cliente no contesta - dirección incompleta"]);
+  if (st === 3) pasos.splice(0, pasos.length, [2, "Confirmado - Pendiente de preparación", "Pedido confirmado"], [3, "Rechazado", "Pedido rechazado"]);
+  const historial = pasos.map((x, i) => ({ statusId: x[0], estado: x[1], detalle: x[2], fecha: ago(30 + (pasos.length - i) * 600) })).reverse();
+  const conGuia = pasos.some((x) => [5, 6, 7, 23, 8].includes(x[0]));
+  const conAgencia = pasos.some((x) => x[0] === 23) || st === 8;
+  return {
+    historial,
+    guia: conGuia ? "186327440" : null,
+    urlRastreo: conGuia ? "https://www.servientrega.com.ec/Tracking/?guia=186327440&tipo=GUIA" : null,
+    transportadora: p.idRocketfy ? "Servientrega" : null,
+    puedeRechazar: p.idRocketfy != null && p.estadoLocal !== "rechazado" && [null, 1, 2, 11, 12, 14].includes(st),
+    avisoAgenciaEstado: conAgencia ? "enviado" : null,
+    avisoAgenciaEn: conAgencia ? ago(1300) : null,
+    avisoAgenciaDetalle: conAgencia ? "guía 186327440" : null,
+    ventaEntregadaEn: st === 8 ? ago(40) : null,
+    pedidosDeLaVenta: p.idLocal === 1036 ? [{ idLocal: 1030, idRocketfy: 884070, statusIdRocketfy: 8, total: "37.50" }] : [],
   };
 };
 

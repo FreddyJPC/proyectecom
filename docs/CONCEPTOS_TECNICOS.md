@@ -1867,3 +1867,27 @@ final de las indicaciones al repartidor. El correo sí tiene campo (`email`).
 
 **Ciudad, no cantón.** Al cliente se le pide la ciudad (como en el panel de Rocketfy). El sistema la busca en la lista de
 ciudades de Rocketfy y completa la provincia; solo pregunta la provincia si el nombre existe en dos.
+
+
+## 64. Una venta con varios pedidos y el aviso «ya está en la agencia» (entrada 0.0.181)
+
+**Una venta, varios pedidos.** Rocketfy arma un pedido por cada proveedor: si el cliente compra dos productos de proveedores
+distintos (caso de Ivan: el set 3 en 1 y las tablas de picar), salen **dos pedidos con dos guías**. En el sistema:
+- la venta es el **lead** (y su fila en `ventas`); cada pedido de Rocketfy es una fila de `pedidos` con `lead_id` (migración 041);
+- el primero se une con «Ya hice el pedido en Rocketfy» y los demás con **«Unir otro pedido de esta venta»**. Es un paso
+  explícito a propósito: sin él, una venta ya despachada nunca recibe otro pedido (nunca duplicar, ADR-007);
+- cada pedido se verifica igual (existe en Rocketfy, es del mismo teléfono, no estaba registrado). Su total se suma a la venta;
+  como la API de Rocketfy no dice qué productos lleva, el costo queda «sin dato» y la ganancia de esa venta no se calcula;
+- la venta queda **entregada** cuando todos sus pedidos están «Entregado» (los rechazados no cuentan).
+
+**El recorrido del paquete.** Cada aviso del webhook de Rocketfy se guarda entero en `webhook_events` (estado, detalle, fecha,
+guía `tracking_code` y enlace `tracking_url`, que aparecen desde «Enviado»). La pantalla del pedido los muestra en orden, con la
+guía y «Ver seguimiento». El PDF de la guía no lo da la API (pendiente #99).
+
+**«Rechazar» a tiempo.** Rocketfy deja rechazar por sistema hasta que se imprime la guía, cosa que puede pasar desde «Preparado».
+Por eso el botón solo aparece en los estados Nuevo, Confirmado, Pendiente de confirmación, Aplazado y No confirmable.
+
+**El aviso al cliente.** Una **plantilla** es un mensaje con texto fijo aprobado por Meta y huecos (variables) que el sistema
+llena; es lo único que se puede enviar fuera de las 24 h. Cuando llega el estado 23 «Recogida en Agencia», el sistema llena
+`pedido_en_agencia` con nombre, agencia, guía y enlace. Para que no se repita, primero **reserva** el aviso en la fila del pedido
+(una actualización que solo gana el primero) y después envía; si Meta falla, queda anotado y el dueño se entera por Telegram.

@@ -591,7 +591,7 @@ def herramientas_de_victoria(enviar_fotos: bool) -> List[HerramientaLLM]:
 
 # Cómo ofrece Victoria el descuento por transferencia: una vez, como oportunidad y con el total que calcula el sistema. Sin
 # insistir: si el cliente prefiere pagar al recibir, se sigue con eso (el dueño quiere que la gente lo conozca, no presionarla).
-# Conversación de Ivan (+593 97 901 5458, entrada 0.0.180): pidió tablas de picar, que no estaban publicadas, y se vendieron porque
+# Conversación de un cliente (entrada 0.0.180): pidió tablas de picar, que no estaban publicadas, y se vendieron porque
 # el dueño las buscó en el catálogo de Rocketfy. Un «no lo tenemos» de Victoria habría perdido esa venta (pendiente #98).
 NO_LO_NIEGUES = (
     "Si el cliente pidió un producto que no está en esta lista, NUNCA le digas que no lo tenemos ni que solo vendemos esto: "

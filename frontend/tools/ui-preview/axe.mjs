@@ -6,7 +6,7 @@ const axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const BASE = "http://localhost:3100";
 const exe = process.env.CHROMIUM_PATH || undefined;
 const SOLO = (process.env.ONLY || "").split(",").filter(Boolean);
-const rutas = ["/login", "/", "/conversaciones", "/conversaciones/301", "/conversaciones/291", "/leads", "/pedidos", "/pedidos/1040", "/pedidos/nuevo", "/incidencias", "/catalogo", "/catalogo?tab=mis-productos", "/catalogo?tab=monitoreados", "/catalogo/producto/AUD-BT-001", "/catalogo/producto/LMP-LED-220", "/catalogo/producto/CAM-SEG-360", "/catalogo/producto/PROP-0001", "/catalogo/producto/PROP-0002", "/catalogo/propio/nuevo", "/gestion", "/anuncios", "/ofertas", "/ofertas/nueva", "/ofertas/1", "/ofertas/2", "/metricas", "/aprendizaje", "/conversaciones/294", "/parametros", "/parametros/instrucciones", "/parametros/cuentas", "/parametros/meta", "/inmuebles", "/inmuebles/1", "/inmuebles/nueva", "/agenda", "/conversaciones/288"];
+const rutas = ["/login", "/", "/conversaciones", "/conversaciones/301", "/conversaciones/291", "/leads", "/pedidos", "/pedidos/1040", "/pedidos/1036", "/pedidos/1028", "/pedidos/nuevo", "/incidencias", "/catalogo", "/catalogo?tab=mis-productos", "/catalogo?tab=monitoreados", "/catalogo/producto/AUD-BT-001", "/catalogo/producto/LMP-LED-220", "/catalogo/producto/CAM-SEG-360", "/catalogo/producto/PROP-0001", "/catalogo/producto/PROP-0002", "/catalogo/propio/nuevo", "/gestion", "/anuncios", "/ofertas", "/ofertas/nueva", "/ofertas/1", "/ofertas/2", "/metricas", "/aprendizaje", "/conversaciones/294", "/parametros", "/parametros/instrucciones", "/parametros/cuentas", "/parametros/meta", "/inmuebles", "/inmuebles/1", "/inmuebles/nueva", "/agenda", "/conversaciones/288", "/conversaciones/296"];
 const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
 const resumen = new Map();
 const SIN_INFOS = process.env.SIN_INFOS === "1"; // SIN_INFOS=1 salta los cuadros ⓘ (más rápido)
@@ -288,6 +288,21 @@ for (const theme of ["light", "dark"]) {
         await page.getByText("Escribir el número").click();
         await page.waitForTimeout(200);
         await auditar(r + " [pedido hecho en Rocketfy, número a mano]");
+        await page.keyboard.press("Escape");
+        if (vn === "movil") await page.keyboard.press("Escape");
+        await page.waitForTimeout(300);
+      }
+      // Entrada 0.0.181: «Unir otro pedido de esta venta» (Rocketfy separó la venta en varios pedidos).
+      if (r === "/conversaciones/296") {
+        if (vn === "movil") {
+          await page.getByRole("button", { name: "Ver datos del cliente" }).click();
+          await page.getByRole("dialog").waitFor();
+          await page.waitForTimeout(300);
+        }
+        await page.locator("button:visible", { hasText: "Unir otro pedido de esta venta" }).first().click();
+        await page.getByRole("dialog", { name: "Unir otro pedido de esta venta" }).waitFor();
+        await page.waitForTimeout(500);
+        await auditar(r + " [unir otro pedido]");
         await page.keyboard.press("Escape");
         if (vn === "movil") await page.keyboard.press("Escape");
         await page.waitForTimeout(300);

@@ -113,6 +113,56 @@ class VentasRepository:
                 return dict(zip([d[0] for d in cur.description], fila)) if fila else None
 
     @staticmethod
+    def agregar_pedido_adicional(lead_id: int, id_rocketfy: int, total) -> bool:
+        """Un segundo (o tercer) pedido de Rocketfy de la MISMA venta (entrada 0.0.181): Rocketfy separa en varios pedidos
+        los productos de proveedores distintos. Su total se suma a la venta como una línea más, así lo cobrado cuadra con lo
+        que Rocketfy recauda. Qué productos lleva ese pedido no lo dice la API, así que su costo no se conoce: el costo de
+        la venta queda «sin dato» y su ganancia no se calcula (nunca se inventa). Devuelve False si el lead no tiene venta."""
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    update ventas set subtotal = subtotal + %s, total = total + %s, costo_productos = null
+                    where lead_id = %s returning id
+                    """,
+                    (total, total, lead_id),
+                )
+                fila = cur.fetchone()
+                if fila is None:
+                    return False
+                cur.execute(
+                    """
+                    insert into ventas_lineas (venta_id, producto_sku, producto_nombre, cantidad, precio_unitario)
+                    values (%s, %s, %s, 1, %s)
+                    """,
+                    (fila[0], f"ROCKETFY-{id_rocketfy}", f"Pedido adicional de Rocketfy #{id_rocketfy}", total),
+                )
+                return True
+
+    @staticmethod
+    def marcar_entregada_si_corresponde(id_rocketfy: int) -> bool:
+        """Rocketfy avisó «Entregado» de un pedido: la venta queda entregada cuando TODOS sus pedidos lo están (una venta
+        puede tener varios). Los pedidos rechazados no cuentan. Devuelve True si la venta pasó a entregada ahora."""
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    update ventas v set entregada_en = now()
+                    from pedidos p
+                    where p.id_rocketfy = %s and p.lead_id is not null and v.lead_id = p.lead_id
+                      and v.entregada_en is null and v.estado <> 'cancelada'
+                      and not exists (
+                          select 1 from pedidos o
+                          where o.lead_id = p.lead_id and o.estado_local <> 'rechazado'
+                            and coalesce(o.status_id_rocketfy, 0) not in (3, 8)
+                      )
+                    returning v.id
+                    """,
+                    (id_rocketfy,),
+                )
+                return cur.fetchone() is not None
+
+    @staticmethod
     def cerrar_manual(
         venta: Dict[str, Any],
         lineas: List[Dict[str, Any]],

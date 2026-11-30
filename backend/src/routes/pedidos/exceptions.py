@@ -33,3 +33,8 @@ class PedidoSinIdRocketfyError(Exception):
     """El pedido local todavía no tiene id_rocketfy asignado (nunca se creó
     en Rocketfy, o quedó en un estado que lo impide) — no hay nada que
     modificar o rechazar del lado de Rocketfy todavía."""
+
+
+class PedidoNoRechazableError(Exception):
+    """El pedido ya avanzó (preparado, enviado, en ruta…): Rocketfy ya no deja rechazarlo por sistema (la guía se imprime desde
+    «Preparado»). A partir de ahí la cancelación se gestiona con soporte de Rocketfy."""

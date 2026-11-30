@@ -33,6 +33,7 @@ from .exceptions import (
     PedidoEnEstadoAmbiguoError,
     PedidoIncompletoError,
     PedidoNoEncontradoError,
+    PedidoNoRechazableError,
     PedidoSinIdRocketfyError,
     RecaudoMinimoNoAlcanzadoError,
     UbicacionNoResueltaError,
@@ -51,6 +52,25 @@ _MAPEO_CAMPOS_MODIFICACION_ROCKETFY = {
 }
 
 logger = logging.getLogger(__name__)
+
+# Estados de Rocketfy en los que el pedido todavía se puede rechazar por sistema (entrada 0.0.181). Desde «Preparado» (4) la
+# guía ya puede imprimirse y Rocketfy responde «No es posible rechazar un pedido con etiqueta YA IMPRESA»; desde ahí la
+# cancelación va por soporte. None = todavía no llegó ningún aviso del webhook.
+ESTADOS_QUE_SE_PUEDEN_RECHAZAR = frozenset({None, 1, 2, 11, 12, 14})
+
+
+def se_puede_rechazar(fila: dict) -> bool:
+    return (
+        fila.get("id_rocketfy") is not None
+        and fila.get("estado_local") != "rechazado"
+        and fila.get("status_id_rocketfy") in ESTADOS_QUE_SE_PUEDEN_RECHAZAR
+    )
+
+
+def _iso(valor) -> Optional[str]:
+    if valor is None:
+        return None
+    return valor.isoformat() if hasattr(valor, "isoformat") else str(valor)
 
 
 class PedidoService:
@@ -210,6 +230,11 @@ class PedidoService:
             raise PedidoSinIdRocketfyError(
                 f"El pedido {id_local} no tiene id_rocketfy asignado — no hay nada que rechazar en Rocketfy."
             )
+        if not se_puede_rechazar(existente):
+            raise PedidoNoRechazableError(
+                "Este pedido ya avanzó en Rocketfy (preparado o enviado): ya no se puede rechazar por sistema. Para cancelarlo, "
+                "escríbele al soporte de Rocketfy."
+            )
 
         self._client.rechazar_pedido(existente["id_rocketfy"])
         self._repo.marcar_rechazado(id_local)
@@ -233,7 +258,48 @@ class PedidoService:
         fila = self._repo.obtener(id_local)
         if fila is None:
             raise PedidoNoEncontradoError(f"No existe un pedido local con id_local={id_local}.")
-        return self._to_detalle_dto(fila)
+        detalle = self._to_detalle_dto(fila)
+        self._completar_envio(detalle)
+        return detalle
+
+    def _completar_envio(self, detalle: PedidoDetalleDTO) -> None:
+        """Entrada 0.0.181: el recorrido del paquete con la guía (de los avisos del webhook), el aviso al cliente y los otros
+        pedidos de la misma venta. Solo lee de nuestra base."""
+        if detalle.id_rocketfy is not None:
+            eventos = self._repo.historial(detalle.id_rocketfy)
+            detalle.historial = [
+                {
+                    "status_id": e["status_id"],
+                    "estado": (e.get("payload") or {}).get("status_name"),
+                    "detalle": (e.get("payload") or {}).get("details") or None,
+                    "fecha": _iso(e.get("event_date") or e.get("recibido_en")),
+                }
+                for e in eventos
+            ]
+            con_guia = next((e["payload"] for e in eventos if (e.get("payload") or {}).get("tracking_code")), None)
+            if con_guia:
+                detalle.guia = str(con_guia["tracking_code"])
+                detalle.url_rastreo = con_guia.get("tracking_url") or None
+            detalle.transportadora = next(
+                ((e.get("payload") or {}).get("shipping_company") for e in eventos if (e.get("payload") or {}).get("shipping_company")),
+                None,
+            )
+        aviso = self._repo.datos_del_aviso(detalle.id_local) or {}
+        detalle.aviso_agencia_estado = aviso.get("aviso_agencia_estado")
+        detalle.aviso_agencia_en = _iso(aviso.get("aviso_agencia_en"))
+        detalle.aviso_agencia_detalle = aviso.get("aviso_agencia_detalle")
+        detalle.venta_entregada_en = _iso(aviso.get("entregada_en"))
+        if aviso.get("lead_id"):
+            detalle.pedidos_de_la_venta = [
+                {
+                    "id_local": p["id_local"],
+                    "id_rocketfy": p["id_rocketfy"],
+                    "status_id_rocketfy": p["status_id_rocketfy"],
+                    "total": (p.get("payload_creacion") or {}).get("total"),
+                }
+                for p in self._repo.de_la_venta(aviso["lead_id"])
+                if p["id_local"] != detalle.id_local
+            ]
 
     @staticmethod
     def _to_resumen_dto(row: dict) -> PedidoResumenDTO:
@@ -275,6 +341,7 @@ class PedidoService:
             creado_en=row["creado_en"].isoformat() if row["creado_en"] else None,
             confirmado_en=row["confirmado_en"].isoformat() if row["confirmado_en"] else None,
             actualizado_en=row["actualizado_en"].isoformat() if row["actualizado_en"] else None,
+            puede_rechazar=se_puede_rechazar(row),
         )
 
     @staticmethod

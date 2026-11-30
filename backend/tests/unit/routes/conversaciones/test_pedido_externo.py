@@ -61,12 +61,12 @@ class PedidosFalsos:
     def obtener_por_id_rocketfy(self, id_rocketfy):
         return self.filas.get(id_rocketfy)
 
-    def insertar_externo(self, id_local, id_rocketfy, estado_local, status_id, payload):
+    def insertar_externo(self, id_local, id_rocketfy, estado_local, status_id, payload, lead_id=None):
         if self.ocupados > 0:
             self.ocupados -= 1
             return False
         fila = {"id_local": id_local, "id_rocketfy": id_rocketfy, "estado_local": estado_local, "status_id_rocketfy": status_id,
-                "payload_creacion": payload}
+                "payload_creacion": payload, "lead_id": lead_id}
         self.filas[id_rocketfy] = fila
         self.insertados.append(fila)
         return True
@@ -122,6 +122,11 @@ class ProductosFalsos:
 class VentasFalsas:
     def __init__(self):
         self.registradas = []
+        self.adicionales = []
+
+    def agregar_pedido_adicional(self, lead_id, id_rocketfy, total):
+        self.adicionales.append((lead_id, id_rocketfy, total))
+        return True
 
     def registrar_venta_rocketfy(self, lead, producto, conversacion, entrega, productos=None):
         self.registradas.append((lead, producto, productos))
@@ -297,6 +302,56 @@ class TestRegistrar:
         assert resultado["idRocketfy"] == 413585 and p["lead_repo"].despachos
 
 
+ORDEN_TABLAS = {**ORDEN_ROMULO, "id": 414392, "total": "37.50"}
+
+
+class TestUnirOtroPedidoDeLaMismaVenta:
+    """Entrada 0.0.181 (caso de Ivan): Rocketfy separó una venta en DOS pedidos (productos de proveedores distintos)."""
+
+    def test_el_primer_pedido_queda_unido_a_su_venta(self):
+        servicio, p = _servicio()
+        servicio.registrar(43, 413585)
+        assert p["pedido_repo"].insertados[0]["lead_id"] == 40
+
+    def test_el_segundo_pedido_se_une_y_suma_su_total_sin_tocar_el_lead(self):
+        servicio, p = _servicio(orden=ORDEN_TABLAS, lead=_lead(estado="despachado", id_pedido_rocketfy=413585))
+        resultado = servicio.registrar(43, 414392, adicional=True)
+        fila = p["pedido_repo"].insertados[0]
+        assert fila["id_rocketfy"] == 414392 and fila["lead_id"] == 40
+        assert p["ventas"].adicionales == [(40, 414392, Decimal("37.50"))]
+        assert p["lead_repo"].despachos == [] and p["ventas"].registradas == []  # el lead y la venta original no se rehacen
+        nota = p["mensaje_repo"].creados[0]["contenido"]
+        assert "OTRO pedido" in nota and "414392" in nota and "no crees otro pedido" in nota
+        assert "sin dato" in resultado["avisos"][0]
+
+    def test_sin_pedirlo_expresamente_una_venta_despachada_no_recibe_otro(self):
+        servicio, p = _servicio(orden=ORDEN_TABLAS, lead=_lead(estado="despachado", id_pedido_rocketfy=413585))
+        with pytest.raises(PedidoYaCerradoError, match="Unir otro pedido"):
+            servicio.registrar(43, 414392)
+        assert p["pedido_repo"].insertados == [] and p["client"].consultas == []
+
+    def test_no_se_une_un_adicional_si_la_venta_aun_no_tiene_su_primer_pedido(self):
+        servicio, p = _servicio(orden=ORDEN_TABLAS)
+        with pytest.raises(PedidoYaCerradoError, match="primer pedido"):
+            servicio.registrar(43, 414392, adicional=True)
+        assert p["client"].consultas == []
+
+    def test_el_adicional_tambien_exige_el_mismo_cliente_y_no_duplica(self):
+        lead = _lead(estado="despachado", id_pedido_rocketfy=413585)
+        servicio, p = _servicio(orden={**ORDEN_TABLAS, "phone": "0987654321"}, lead=lead)
+        with pytest.raises(PedidoExternoInvalidoError, match="otro cliente"):
+            servicio.registrar(43, 414392, adicional=True)
+        servicio, p = _servicio(orden=ORDEN_TABLAS, lead=lead, existentes={414392: {"id_local": 5, "id_rocketfy": 414392}})
+        with pytest.raises(PedidoExternoInvalidoError, match="ya está registrado"):
+            servicio.registrar(43, 414392, adicional=True)
+        assert p["ventas"].adicionales == []
+
+    def test_una_venta_cancelada_no_recibe_otro_pedido(self):
+        servicio, _ = _servicio(orden=ORDEN_TABLAS, lead=_lead(estado="cancelado", id_pedido_rocketfy=413585))
+        with pytest.raises(PedidoYaCerradoError):
+            servicio.registrar(43, 414392, adicional=True)
+
+
 # ---------------------------------------------------------------------- repositorio (base de pruebas)
 ID_PRUEBA = 990000413585
 ID_PRUEBA_2 = 990000413586
@@ -379,6 +434,17 @@ class TestEndpoints:
         assert resp.get_json()["idRocketfy"] == 413585
         Mock.return_value.registrar.assert_called_once()
         assert Mock.return_value.registrar.call_args.args[:2] == (43, 413585)
+        assert Mock.return_value.registrar.call_args.kwargs == {"adicional": False}
+
+    @responses.activate
+    def test_registrar_otro_pedido_de_la_venta(self):
+        mock_login_ok()
+        with patch("src.routes.conversaciones.controllers.PedidoExternoService") as Mock:
+            Mock.return_value.registrar.return_value = {"idLocal": 2, "idRocketfy": 414392, "estado": "confirmado", "total": "37.50", "avisos": []}
+            resp = _client().post(
+                "/conversaciones/43/pedido-rocketfy", json={"idRocketfy": 414392, "adicional": True}, headers=AUTH_HEADER
+            )
+        assert resp.status_code == 200 and Mock.return_value.registrar.call_args.kwargs == {"adicional": True}
 
     @responses.activate
     def test_numero_invalido(self):
