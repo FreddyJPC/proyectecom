@@ -57,8 +57,12 @@ const pedidoDetalle = (id) => {
     lineas: lineasPor[p.idLocal % lineasPor.length],
     confirmadoEn: p.estadoLocal === "confirmado" ? ago(30 + (1040 - p.idLocal) * 150) : null,
     ...envioDe(p),
+    costoLogisticoEstimado: costoLogisticoPedido(),
+    costoLogisticoReal: logisticaReal[p.idLocal] ?? (p.idLocal === 1030 ? "10.69" : null),
   };
 };
+// Lo que el dueño anotó como costo real de despacho por pedido (entrada 0.0.183).
+const logisticaReal = {};
 
 // Entrada 0.0.181: recorrido del paquete (avisos del webhook), guía, rechazo solo antes de «Preparado», aviso «en agencia»
 // y otros pedidos de la misma venta.
@@ -201,6 +205,7 @@ const convDetalle = (id) => {
       id: c.id, tipoEntrega: "domicilio", agenciaIndicada: null, agenciaDefinidaEn: null, referencia: "Frente al parque, casa esquinera verde", indicacionesEntrega: null,
       cedula: "1710034065", telefonoContacto: "0991112233", correo: null,
       ubicacionCompartida: c.id === 301 ? "https://maps.google.com/?q=-2.170998,-79.922359" : null,
+      pedidosRocketfy: c.id === 299 ? 2 : 1,
       ...(envios[c.id] || {}),
     } : null,
     mensajes: mensajesDe(c),
@@ -633,11 +638,18 @@ function margenEnRiesgo(f) {
 // Lo que cuesta una unidad según de dónde viene, y el flete que se resta de la ganancia (espejo de ventas/origen.py).
 const esPropio = (f) => f.proveedor === "propio";
 const costoDe = (f) => cents(esPropio(f) ? f.costoPropio : f.costoRocketfy);
-const fleteDe = (f) => {
-  if (!f.envioIncluido) return 0;
-  const propio = cents(f.costoFleteEstimado);
-  return propio ?? cents(ajustes.envioEstimado);
-};
+const fleteDe = (f) => (f.envioIncluido ? cents(costoLogisticoDe(f)) : 0);
+// Entrada 0.0.183 (espejo de ventas/origen.py::costo_logistico): (envío + logística) × (1 + IVA); un propio, sin IVA ni logística.
+function costoLogisticoDe(f) {
+  const envio = cents(f.costoFleteEstimado) ?? cents(ajustes.envioEstimado);
+  const logistica = cents(f.logisticaPorPedido) ?? (esPropio(f) ? 0 : cents(ajustes.logisticaPorPedido));
+  const base = envio + logistica;
+  return dinero(esPropio(f) ? base : Math.round((base * (10000 + cents(ajustes.ivaLogisticaPct))) / 10000));
+}
+function costoLogisticoPedido() {
+  return dinero(Math.round(((cents(ajustes.envioEstimado) + cents(ajustes.logisticaPorPedido)) * (10000 + cents(ajustes.ivaLogisticaPct))) / 10000));
+}
+const bodegaDe = (f) => f.bodega || (esPropio(f) ? "propio" : /^(\d+)-/.exec(f.sku)?.[1] ?? "rocketfy");
 const resumenBot = (f) => ({
   pedidos30d: PEDIDOS_30D[f.sku] ?? 0, margenEnRiesgo: margenEnRiesgo(f), sku: f.sku, nombre: f.nombre, estado: f.estado, precio: f.precio, costoRocketfy: f.costoRocketfy, stockUltimo: f.stockUltimo,
   maxUnidadesPorPedido: f.maxUnidadesPorPedido, imagenUrl: f.imagenes[0]?.url ?? f.imagenUrl, publicadoEn: f.publicadoEn, actualizadoEn: f.actualizadoEn,
@@ -676,13 +688,15 @@ function verificarBot(f) {
   }
   return { bloqueos, avisos };
 }
-const detalleBot = (f) => ({ ...f, verificacion: verificarBot(f) });
+const detalleBot = (f) => ({
+  logisticaPorPedido: null, bodega: null, ...f, bodegaEfectiva: bodegaDe(f), costoLogistico: costoLogisticoDe(f), verificacion: verificarBot(f),
+});
 const ACCIONES_BOT = { publicar: [["borrador", "listo"], "activo", "publicado"], reanudar: [["pausado", "agotado"], "activo", "reanudado"], pausar: [["activo"], "pausado", "pausado"], archivar: [["borrador", "listo", "activo", "pausado", "agotado"], "archivado", "archivado"], restaurar: [["archivado"], "borrador", "restaurado"] };
 
 // ---------- Ajustes de precios y calculadora (Fase C) ----------
 // Espejo reducido de backend/.../calculadora.py, en centavos enteros.
 let ajustes = {
-  margenMinimoPct: "25.00", margenObjetivoPct: "35.00", envioEstimado: "5.00", otrosCostosFijos: "0.00", otrosCostosPct: "0.00",
+  margenMinimoPct: "25.00", margenObjetivoPct: "35.00", envioEstimado: "7.50", logisticaPorPedido: "1.74", ivaLogisticaPct: "15.00", otrosCostosFijos: "0.00", otrosCostosPct: "0.00",
   redondeo: "terminado_99", topeRedaccionesDia: 20, topePruebasDia: 100, confirmado: false, actualizadoPor: null, actualizadoEn: ago(600),
   calibracionEnvio: { observaciones: 2, minimo: "7.20", mediana: "8.47", maximo: "9.10" },
 };
@@ -693,7 +707,7 @@ function recomendacionBot(f, precioTxt, competenciaTxt) {
   const piso = Math.max((costo ?? 0) + (ajustes.confirmado ? env : 0), esPropio(f) ? 0 : PISO_MIN);
   const sugerido = cents(f.precioSugeridoRocketfy);
   const comp = competenciaTxt ? cents(competenciaTxt) : cents(f.precioCompetencia);
-  const base = { ajustesConfirmados: ajustes.confirmado, costo: costo == null ? null : dinero(costo), piso: dinero(piso), envioEstimado: ajustes.envioEstimado,
+  const base = { ajustesConfirmados: ajustes.confirmado, costo: costo == null ? null : dinero(costo), piso: dinero(piso), envioEstimado: costoLogisticoDe(f),
     otrosCostosFijos: ajustes.otrosCostosFijos, otrosCostosPct: ajustes.otrosCostosPct, margenMinimoPct: ajustes.margenMinimoPct, margenObjetivoPct: ajustes.margenObjetivoPct,
     precioSugerido: sugerido == null ? null : dinero(sugerido), precioCompetencia: comp == null ? null : dinero(comp), niveles: [], evaluacion: null, avisos: [] };
   if (costo == null) { base.avisos.push("Todavía no hay costo guardado para este producto: en uno de Rocketfy pulsa «Actualizar desde Rocketfy»; en uno propio anota cuánto te cuesta. Con el costo se puede calcular el precio."); return base; }
@@ -722,13 +736,13 @@ function manejarAjustes(req, res, send) {
   let raw = "";
   req.on("data", (c) => (raw += c));
   req.on("end", () => {
-    if (req.method === "GET") return send(ajustes);
+    if (req.method === "GET") return send({ ...ajustes, costoLogisticoPedido: costoLogisticoPedido() });
     const b = raw ? JSON.parse(raw) : {};
     const pct = (v) => /^\d{1,2}(\.\d{1,2})?$/.test(String(v));
     if (!pct(b.margenMinimoPct) || !pct(b.margenObjetivoPct) || !pct(b.otrosCostosPct)) return send({ error: "Datos inválidos.", detalle: { margenMinimoPct: ["Porcentaje inválido."] } }, 422);
     if (Number(b.margenObjetivoPct) < Number(b.margenMinimoPct)) return send({ error: "Datos inválidos.", detalle: { margenObjetivoPct: ["El margen objetivo no puede ser menor que el mínimo."] } }, 422);
     ajustes = { ...ajustes, ...b, confirmado: true, actualizadoPor: "freddy@azoshop.ec", actualizadoEn: new Date().toISOString() };
-    return send(ajustes);
+    return send({ ...ajustes, costoLogisticoPedido: costoLogisticoPedido() });
   });
 }
 
@@ -1563,6 +1577,17 @@ const server = http.createServer((req, res) => {
     }
     if (p === "/pedidos" && req.method === "POST") return send({ idLocal: 1041 }, 201);
     if ((m = p.match(/^\/pedidos\/(\d+)$/))) return send(pedidoDetalle(m[1]));
+    if ((m = p.match(/^\/pedidos\/(\d+)\/logistica-real$/)) && req.method === "PUT") {
+      let raw = "";
+      req.on("data", (c) => (raw += c));
+      req.on("end", () => {
+        const v = (raw ? JSON.parse(raw) : {}).costoLogisticoReal;
+        if (v == null) delete logisticaReal[m[1]];
+        else logisticaReal[m[1]] = dinero(cents(String(v)));
+        send(pedidoDetalle(m[1]));
+      });
+      return;
+    }
     if (p.match(/^\/pedidos\/\d+\/rechazar$/)) return send({ ok: true });
     if (p === "/incidencias/eventos") return send(paginar(eventos, q));
     if (p === "/incidencias/stock") return send(paginar(alertas, q));

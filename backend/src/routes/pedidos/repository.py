@@ -258,7 +258,8 @@ class PedidoRepository:
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    select p.lead_id, p.aviso_agencia_estado, p.aviso_agencia_en, p.aviso_agencia_detalle, v.entregada_en
+                    select p.lead_id, p.aviso_agencia_estado, p.aviso_agencia_en, p.aviso_agencia_detalle, v.entregada_en,
+                           p.costo_logistico_real
                     from pedidos p left join ventas v on v.lead_id = p.lead_id
                     where p.id_local = %s
                     """,
@@ -269,3 +270,16 @@ class PedidoRepository:
                     return None
                 cols = [d[0] for d in cur.description]
                 return dict(zip(cols, fila))
+
+    @staticmethod
+    def guardar_logistica_real(id_local: int, valor) -> Optional[dict]:
+        """Lo que Rocketfy cobró DE VERDAD por despachar este pedido (entrada 0.0.183; `None` lo borra). Devuelve el pedido con su
+        venta (`lead_id`), o None si no existe."""
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update pedidos set costo_logistico_real = %s where id_local = %s returning id_local, lead_id, costo_logistico_real",
+                    (valor, id_local),
+                )
+                fila = cur.fetchone()
+                return dict(zip([d[0] for d in cur.description], fila)) if fila else None

@@ -37,7 +37,7 @@ from src.routes.imagenes.logica import MAXIMO_POR_PRODUCTO, RutaDeImagenInvalida
 from src.routes.imagenes.repository import ImagenRepository, ImagenYaRegistradaError
 from src.routes.productos.exceptions import SkuNoExisteEnRocketfyError
 from src.routes.productos.repository import SkuMonitoreadoRepository
-from src.routes.ventas.origen import controla_su_stock, costo_unitario, es_de_cierre_manual, flete_estimado
+from src.routes.ventas.origen import bodega_de, controla_su_stock, costo_logistico, costo_unitario, es_de_cierre_manual
 
 from .calculadora import envio_para_piso, ganancia_por_unidad, margen_en_riesgo, margen_pct, recomendar
 from .dto import (
@@ -191,12 +191,17 @@ class ProductosBotService:
 
     @staticmethod
     def _ajustes_del_producto(fila: dict, ajustes):
-        """Los ajustes de precios con el flete de ESTE producto en lugar del general (ADR-012): el flete
-        que el dueño anotó para el producto, o el general si el envío va incluido en el precio, o cero si
-        el envío se cobra aparte. Si el dueño anotó el flete del producto, cuenta como confirmado."""
-        flete = flete_estimado(fila, ajustes.envio_estimado)
+        """Los ajustes de precios con el costo de despachar ESTE producto en lugar del general (ADR-012, entrada 0.0.183): su
+        envío (el que anotó el dueño, el general si va incluido en el precio, o cero si se cobra aparte) más la logística del
+        proveedor y el IVA. Si el dueño anotó el flete del producto, cuenta como confirmado."""
+        flete = costo_logistico(fila, ajustes)
         propio = _decimal(fila.get("costo_flete_estimado"), "0.01") is not None
         return dataclasses.replace(ajustes, envio_estimado=flete, confirmado=ajustes.confirmado or propio)
+
+    def _costo_logistico_texto(self, fila: dict) -> Optional[str]:
+        """Lo que cuesta despachar un pedido de este producto (envío + logística + IVA), para mostrarlo en la ficha."""
+        ajustes = self._ajustes_para_el_margen()
+        return _dinero(costo_logistico(fila, ajustes)) if ajustes is not None else None
 
     def obtener_detalle(self, sku: str) -> ProductoBotDetalleDTO:
         return self._a_detalle(self._obtener_o_error(sku))
@@ -288,6 +293,10 @@ class ProductosBotService:
             errores = self._errores_de_categoria(cambios["categoria_id"])
             if errores:
                 raise DatosDeProductoInvalidosError(errores)
+
+        if "bodega" in cambios:
+            # Vacío = volver a la bodega que dice el SKU (entrada 0.0.183).
+            cambios = {**cambios, "bodega": (cambios["bodega"] or "").strip() or None}
 
         nuevos = {campo: valor for campo, valor in cambios.items() if actual.get(campo) != valor}
         if not nuevos:
@@ -695,6 +704,10 @@ class ProductosBotService:
             controla_stock=controla_su_stock(fila) if es_de_cierre_manual(fila) else True,
             envio_incluido=bool(fila.get("envio_incluido", True)),
             costo_flete_estimado=_dinero(fila.get("costo_flete_estimado")),
+            logistica_por_pedido=_dinero(fila.get("logistica_por_pedido")),
+            bodega=fila.get("bodega"),
+            bodega_efectiva=bodega_de(fila),
+            costo_logistico=self._costo_logistico_texto(fila),
             entregas=[self._entrega_a_dto(e) for e in entregas],
             imagenes=[
                 {"id": i["id"], "url": i["url"], "storage_path": i["storage_path"], "orden": i["orden"], "tipo": tipo_de(i["storage_path"])}

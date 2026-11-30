@@ -76,6 +76,8 @@ export type LeadConversacion = {
   cedula?: string | null;
   correo?: string | null;
   telefonoContacto?: string | null;
+  /** Entrada 0.0.183: en cuántos pedidos de Rocketfy se separa la venta cotizada (uno por bodega). */
+  pedidosRocketfy?: number;
 };
 
 export type MensajeConversacion = {

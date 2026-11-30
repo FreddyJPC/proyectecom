@@ -41,6 +41,13 @@ class GuardarAjustesInputSchema(Schema):
         validate=validate.Range(min=CERO, max=MAX_PORCENTAJE),
     )
     redondeo = fields.Str(required=True, validate=validate.OneOf(REDONDEOS))
+    # Entrada 0.0.183 (opcionales: si no vienen se conserva lo guardado): logística de Rocketfy por pedido e IVA sobre la logística.
+    logistica_por_pedido = fields.Decimal(
+        data_key="logisticaPorPedido", places=2, as_string=False, validate=validate.Range(min=CERO, max=MAX_DINERO),
+    )
+    iva_logistica_pct = fields.Decimal(
+        data_key="ivaLogisticaPct", places=2, as_string=False, validate=validate.Range(min=CERO, max=MAX_PORCENTAJE),
+    )
     # Opcional: si no viene, se conserva el tope guardado (ver COLUMNAS_OPCIONALES).
     # strict: solo enteros (sin esto, 2.5 se convertiría en 2 sin avisar).
     tope_redacciones_dia = fields.Int(
@@ -74,6 +81,9 @@ class AjustesRespuestaSchema(Schema):
     margen_minimo_pct = fields.Str(data_key="margenMinimoPct")
     margen_objetivo_pct = fields.Str(data_key="margenObjetivoPct")
     envio_estimado = fields.Str(data_key="envioEstimado")
+    logistica_por_pedido = fields.Str(data_key="logisticaPorPedido")
+    iva_logistica_pct = fields.Str(data_key="ivaLogisticaPct")
+    costo_logistico_pedido = fields.Str(data_key="costoLogisticoPedido")
     otros_costos_fijos = fields.Str(data_key="otrosCostosFijos")
     otros_costos_pct = fields.Str(data_key="otrosCostosPct")
     redondeo = fields.Str()

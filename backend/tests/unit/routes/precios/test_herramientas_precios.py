@@ -395,3 +395,36 @@ class TestLoQueVictoriaVe:
         texto = describir_cotizacion_guardada(e.lead["cotizacion"])
         assert "Total contra entrega: $25.00" in texto and "transferencia: $20.00" in texto
         assert describir_cotizacion_guardada(None) == ""
+
+
+class TestBodegasDistintas:
+    """Entrada 0.0.183: Rocketfy no deja mezclar bodegas en un pedido. Victoria no lo intenta: lo pasa al dueño, que arma un pedido
+    por bodega; y el piso de regateo cuenta un despacho por bodega."""
+
+    SET = _producto("2067-BOWL", "Set 3 en 1", "25.00")
+    TABLA = _producto("3430-117136", "Tabla de picar", "12.50")
+    OTRO_SET = _producto("2067-OTRO", "Rallador", "10.00")
+
+    def test_dos_bodegas_no_crea_el_pedido_y_pasa_al_dueno(self, con_parametros):
+        con_parametros["precios.varios_productos"] = True
+        e = Escena(productos=(self.SET, self.TABLA))
+        e.usar("registrar_producto", producto_sku="2067-BOWL", producto_nombre="Set 3 en 1")
+        e.usar("registrar_producto", producto_sku="3430-117136", producto_nombre="Tabla de picar", agregar=True)
+        assert e.lead["cotizacion"]["pedidos"] == 2
+        e.datos()
+        e.usar("registrar_metodo_pago", metodo_pago="contraentrega")
+        respuesta = e.usar("cerrar_venta")
+        assert "lo termina de registrar un asesor" in respuesta and "No le hables de bodegas" in respuesta
+        assert e.conversaciones.escalada
+        with pytest.raises(Exception):
+            e.pedido_enviado()  # a Rocketfy no se envió nada
+
+    def test_misma_bodega_si_se_crea(self, con_parametros):
+        con_parametros["precios.varios_productos"] = True
+        e = Escena(productos=(self.SET, self.OTRO_SET))
+        e.usar("registrar_producto", producto_sku="2067-BOWL", producto_nombre="Set 3 en 1")
+        e.usar("registrar_producto", producto_sku="2067-OTRO", producto_nombre="Rallador", agregar=True)
+        assert e.lead["cotizacion"]["pedidos"] == 1
+        e.datos()
+        e.usar("registrar_metodo_pago", metodo_pago="contraentrega")
+        assert "Pedido confirmado" in e.usar("cerrar_venta")

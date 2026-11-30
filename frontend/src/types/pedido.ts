@@ -56,6 +56,10 @@ export type PedidoDetalle = {
   ventaEntregadaEn: string | null;
   /** Otros pedidos de Rocketfy de la misma venta (Rocketfy separa los productos de proveedores distintos). */
   pedidosDeLaVenta: PedidoDeLaVenta[];
+  /** Entrada 0.0.183: lo que Rocketfy cobró DE VERDAD por despachar este pedido (lo copia el dueño). Null = no anotado. */
+  costoLogisticoReal: string | null;
+  /** Lo que la app estima por pedido (envío + logística + IVA de los Ajustes). */
+  costoLogisticoEstimado: string;
 };
 
 export type EventoEnvio = {

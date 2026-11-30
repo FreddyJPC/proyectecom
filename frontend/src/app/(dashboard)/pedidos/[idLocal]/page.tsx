@@ -12,6 +12,7 @@ import {
   ReceiptText,
   TriangleAlert,
   Truck,
+  Wallet,
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
@@ -20,6 +21,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { EmptyState } from "@/components/app/empty-state";
+import { InfoButton } from "@/components/app/info-button";
 import { PageHeader } from "@/components/app/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { UbicacionSelector } from "@/components/ubicacion-selector";
@@ -43,7 +45,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useApi } from "@/hooks/use-api";
 import { apiFetch, ApiError } from "@/lib/api";
 import { estadoLocalInfo, rocketfyStatusInfo } from "@/lib/estados";
-import { formatFechaHora, formatMoney, formatPhone } from "@/lib/format";
+import { formatFechaHora, formatMoney, formatPhone, normalizarMonto } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ModificarPedidoInput, PedidoDetalle } from "@/types/pedido";
 
@@ -442,6 +444,8 @@ export default function PedidoDetallePage() {
             </dl>
           </Bloque>
 
+          {pedido.idRocketfy != null && <BloqueLogistica pedido={pedido} onGuardado={recargar} />}
+
           {pedido.pedidosDeLaVenta.length > 0 && (
             <Bloque icon={Package} titulo="Otros pedidos de esta venta">
               <ul className="divide-y">
@@ -468,5 +472,128 @@ export default function PedidoDetallePage() {
         </div>
       </div>
     </>
+  );
+}
+
+/** Lo que costó despachar este pedido (entrada 0.0.183). La app estima envío + logística + IVA con los Ajustes; el dueño
+ * puede copiar lo que Rocketfy cobró de verdad («Coste logística» en el detalle del pedido de Rocketfy) y entonces la
+ * ganancia de la venta usa ese número. La API de Rocketfy no lo entrega, por eso se anota a mano. */
+function BloqueLogistica({ pedido, onGuardado }: { pedido: PedidoDetalle; onGuardado: () => void }) {
+  const [abierto, setAbierto] = useState(false);
+  const [valor, setValor] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const real = pedido.costoLogisticoReal;
+
+  function abrir(siguiente: boolean) {
+    setAbierto(siguiente);
+    if (siguiente) {
+      setValor(real ?? "");
+      setError(null);
+    }
+  }
+
+  async function guardar(nuevo: string | null) {
+    setGuardando(true);
+    setError(null);
+    try {
+      await apiFetch<PedidoDetalle>(`/pedidos/${pedido.idLocal}/logistica-real`, {
+        method: "PUT",
+        body: JSON.stringify({ costoLogisticoReal: nuevo }),
+      });
+      toast.success(nuevo == null ? "Se volvió a usar el costo estimado." : "Costo real guardado.");
+      setAbierto(false);
+      onGuardado();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "No se pudo conectar con el servidor.");
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  function enviar(e: FormEvent) {
+    e.preventDefault();
+    const monto = normalizarMonto(valor, true);
+    if (monto == null || Number(monto) > 500) {
+      setError("Escribe un monto entre 0 y 500, por ejemplo 10.69.");
+      return;
+    }
+    void guardar(monto);
+  }
+
+  return (
+    <Card className="gap-0 py-0">
+      <div className="flex items-center gap-2 border-b px-4 py-3.5 sm:px-5">
+        <Wallet className="size-4 text-muted-foreground" aria-hidden />
+        <h2 className="text-sm font-semibold">Costo de despacho</h2>
+        <InfoButton titulo="Costo de despacho">
+          <p>Es lo que Rocketfy te descuenta por este pedido: el envío de Servientrega, su logística (preparar el pedido y la caja) y el IVA.</p>
+          <p>La app lo estima con tus «Ajustes de precios». Si copias el valor real («Coste logística» en el detalle del pedido en Rocketfy), la ganancia de la venta usa ese número.</p>
+          <p>Si la venta se separó en varios pedidos, cada uno tiene su propio costo.</p>
+        </InfoButton>
+      </div>
+      <div className="space-y-4 p-4 sm:p-5">
+        <dl className="grid grid-cols-2 gap-4">
+          <Dato label="Estimado">
+            <span className="tabular">{formatMoney(pedido.costoLogisticoEstimado)}</span>
+          </Dato>
+          <Dato label="Real (Rocketfy)">{real != null ? <span className="tabular font-semibold">{formatMoney(real)}</span> : null}</Dato>
+        </dl>
+        <Dialog open={abierto} onOpenChange={abrir}>
+          <DialogTrigger asChild>
+            <Button variant="outline" size="sm" className="min-h-10">
+              <Pencil /> {real != null ? "Cambiar costo real" : "Anotar costo real"}
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <form onSubmit={enviar} noValidate className="grid gap-4">
+              <DialogHeader>
+                <DialogTitle>Costo real de despacho</DialogTitle>
+                <DialogDescription>Cópialo de «Coste logística» en el detalle del pedido en Rocketfy (con IVA).</DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-1.5">
+                <Label htmlFor="costoLogisticoReal">Monto (USD)</Label>
+                <Input
+                  id="costoLogisticoReal"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={valor}
+                  onChange={(e) => setValor(e.target.value)}
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? "costoLogisticoReal-error" : undefined}
+                  className="tabular max-w-40"
+                />
+                {error && (
+                  <p id="costoLogisticoReal-error" role="alert" className="text-xs font-medium text-status-danger-ink">
+                    {error}
+                  </p>
+                )}
+              </div>
+              <DialogFooter className="gap-2">
+                {real != null && (
+                  <Button type="button" variant="ghost" disabled={guardando} onClick={() => void guardar(null)} className="sm:mr-auto">
+                    Usar el estimado
+                  </Button>
+                )}
+                <DialogClose asChild>
+                  <Button type="button" variant="outline" disabled={guardando}>
+                    Cancelar
+                  </Button>
+                </DialogClose>
+                <Button type="submit" disabled={guardando}>
+                  {guardando ? (
+                    <>
+                      <Loader2 className="animate-spin" /> Guardando…
+                    </>
+                  ) : (
+                    "Guardar"
+                  )}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </Card>
   );
 }

@@ -45,7 +45,10 @@ def _iso(valor) -> Optional[str]:
 def _ajustes() -> Optional[AjustesPiso]:
     try:
         a = AjustesService().obtener_ajustes()
-        return AjustesPiso(a.confirmado, a.margen_minimo_pct, a.envio_estimado, a.otros_costos_fijos, a.otros_costos_pct)
+        return AjustesPiso(
+            # Entrada 0.0.183: lo que cuesta despachar UN pedido (envío + logística + IVA), no solo el envío.
+            a.confirmado, a.margen_minimo_pct, a.costo_logistico_pedido, a.otros_costos_fijos, a.otros_costos_pct
+        )
     except Exception:
         logger.exception("No se pudieron leer los Ajustes para el control de margen")
         return None

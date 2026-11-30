@@ -79,6 +79,9 @@ Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
 - **Una venta, varios pedidos (entrada 0.0.181):** Rocketfy separa los productos de proveedores distintos; cada pedido es una fila de
   `pedidos` con `lead_id`. El segundo se une SOLO con «Unir otro pedido de esta venta» (`adicional=true`); la venta queda entregada
   (`ventas.entregada_en`) cuando todos sus pedidos lo están. «Rechazar» solo antes de «Preparado» (estados 1, 2, 11, 12, 14).
+- **Costo logístico (entrada 0.0.183):** el costo de despachar un pedido de Rocketfy = (envío + logística) × (1 + IVA), de los
+  Ajustes y corregible por producto (`routes/ventas/origen.py::costo_logistico`). Cada **bodega** es un pedido aparte y paga su
+  despacho; Victoria **no cierra** una venta con productos de bodegas distintas (pasa al asesor). Al cliente nunca se le cobra extra.
 - **Victoria (ADR-018):** es parte del equipo; nunca dice que es un bot ni «le paso con un humano»: dice «un asesor» (si el cliente pregunta en
   serio si es una persona o un sistema, no lo niega). Solo habla del negocio. Toda salida a un asesor va por `pasar_a_asesor` (con `tipo` y
   `motivo`) y queda en `victoria_aprendizaje`; anotar nunca frena una venta. Victoria **nunca nombra ni confirma una agencia de Servientrega**:
@@ -131,7 +134,7 @@ PostgreSQL 16 (`/usr/lib/postgresql/16/bin`):
    `WHATSAPP_WEBHOOK_VERIFY_TOKEN=token-secreto-de-prueba`, y
    `SUPABASE_DB_URL=postgresql://postgres@localhost:5433/postgres`.
 4. `python tools/apply_migrations.py` y luego `python -m pytest -q`
-   desde `backend/`. Estado actual: **2883 tests pasando**.
+   desde `backend/`. Estado actual: **2904 tests pasando**.
 
 **Interfaz (frontend)** — sistema de diseño definido en ADR-009
 - Colores y estados **solo con tokens** de `src/app/globals.css` (`bg-primary`,
@@ -323,6 +326,8 @@ posible y rotarlos.
   migración **041** aplicada antes del código: 41 migraciones; Railway `aec0d637`, Vercel `dpl_5na1VWcR…`; reversa: Railway `7752b431`, Vercel
   `dpl_paKv4fS9…`, las columnas nuevas no estorban al código viejo):** plantilla `pedido_en_agencia` creada en Meta el 2026-11-30 (en revisión),
   87 parámetros. Falta unir los dos pedidos de Ivan desde el panel.
+- **Conversaciones: arreglo del desplazamiento y «Ver detalle» en panel lateral (entrada 0.0.182) — DESPLEGADO 2026-11-30 (PR #61, solo frontend;
+  Vercel `dpl_GL3aRdtX…`; reversa: Vercel `dpl_5na1VWcR…`).** Todo contenedor con desplazamiento propio lleva `relative` (CONCEPTOS §65).
 - Código listo para desplegar: firma del webhook de WhatsApp, jobs bajo
   gunicorn (`ENABLE_SCHEDULER`), `gunicorn.conf.py`, `/health`.
 - **Pendiente:** crear el servicio en Railway y cargar variables, desplegar el

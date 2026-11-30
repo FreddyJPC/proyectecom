@@ -68,6 +68,7 @@ class LeadSchema(Schema):
     cedula = fields.Str(allow_none=True)
     correo = fields.Str(allow_none=True)
     telefono_contacto = fields.Str(data_key="telefonoContacto", allow_none=True)
+    pedidos_rocketfy = fields.Int(data_key="pedidosRocketfy")
 
 
 class DatosEnvioInputSchema(Schema):

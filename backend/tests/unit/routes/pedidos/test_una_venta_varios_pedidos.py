@@ -11,6 +11,7 @@ Lo que se protege:
 from decimal import Decimal
 
 import pytest
+import responses
 
 from src.config.database import get_connection
 from src.routes.pedidos.repository import PedidoRepository
@@ -143,3 +144,50 @@ class TestRecorridoDelPaquete:
         historial = PedidoRepository.historial(SET)
         assert [h["status_id"] for h in historial] == [23, 5, 2]
         assert historial[0]["payload"]["tracking_code"] == "186328225"
+
+
+class TestLogisticaRealYEstimada:
+    """Entrada 0.0.183: la venta cuenta un despacho por cada pedido; lo que Rocketfy cobró de verdad, si el dueño lo anota, manda."""
+
+    def test_dos_pedidos_dos_despachos_y_los_reales_mandan(self):
+        lead_id, _, venta_id = _venta_con_primer_pedido()  # costo_envio_negocio de la foto: 5,00
+        PedidoRepository.insertar_externo(1700000041002, TABLAS, "confirmado", 2, {"total": "37.50"}, lead_id)
+
+        assert VentasRepository.recalcular_logistica(lead_id, Decimal("10.63"))
+        assert _sql("select costo_envio_negocio from ventas where id = %s", venta_id)[0][0] == Decimal("21.26")
+
+        PedidoRepository.guardar_logistica_real(1700000041001, Decimal("10.69"))
+        PedidoRepository.guardar_logistica_real(1700000041002, Decimal("9.64"))
+        VentasRepository.recalcular_logistica(lead_id, Decimal("10.63"))
+        assert _sql("select costo_envio_negocio from ventas where id = %s", venta_id)[0][0] == Decimal("20.33")
+
+    def test_un_solo_pedido_sin_dato_real_respeta_la_foto(self):
+        lead_id, _, venta_id = _venta_con_primer_pedido()
+        assert not VentasRepository.recalcular_logistica(lead_id, Decimal("10.63"))
+        assert _sql("select costo_envio_negocio from ventas where id = %s", venta_id)[0][0] == Decimal("5.00")
+
+    def test_un_solo_pedido_con_dato_real_lo_usa(self):
+        lead_id, _, venta_id = _venta_con_primer_pedido()
+        PedidoRepository.guardar_logistica_real(1700000041001, Decimal("9.25"))
+        VentasRepository.recalcular_logistica(lead_id, Decimal("10.63"))
+        assert _sql("select costo_envio_negocio from ventas where id = %s", venta_id)[0][0] == Decimal("9.25")
+
+    @responses.activate
+    def test_endpoint_guarda_valida_y_muestra(self):
+        from src.app import create_app
+        from tests.conftest import AUTH_HEADER, mock_login_ok
+
+        _, _, venta_id = _venta_con_primer_pedido()
+        app = create_app()
+        app.config["TESTING"] = True
+        mock_login_ok()
+        cliente = app.test_client()
+        malo = cliente.put("/pedidos/1700000041001/logistica-real", json={"costoLogisticoReal": "-1"}, headers=AUTH_HEADER)
+        assert malo.status_code == 422
+        ok = cliente.put("/pedidos/1700000041001/logistica-real", json={"costoLogisticoReal": "10.69"}, headers=AUTH_HEADER)
+        assert ok.status_code == 200 and ok.get_json()["costoLogisticoReal"] == "10.69"
+        assert ok.get_json()["costoLogisticoEstimado"] is not None
+        assert _sql("select costo_envio_negocio from ventas where id = %s", venta_id)[0][0] == Decimal("10.69")
+        borrar = cliente.put("/pedidos/1700000041001/logistica-real", json={"costoLogisticoReal": None}, headers=AUTH_HEADER)
+        assert borrar.status_code == 200 and borrar.get_json()["costoLogisticoReal"] is None
+        assert cliente.put("/pedidos/1/logistica-real", json={"costoLogisticoReal": "1"}, headers=AUTH_HEADER).status_code == 404

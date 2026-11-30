@@ -140,6 +140,31 @@ class VentasRepository:
                 return True
 
     @staticmethod
+    def recalcular_logistica(lead_id: int, estimado_por_pedido) -> bool:
+        """Lo que costó despachar la venta = la suma de sus pedidos de Rocketfy: lo que cobró de verdad cada uno (si el dueño lo
+        anotó) o el estimado por pedido (entrada 0.0.183). Solo se recalcula si hay más de un pedido o algún costo real: con un
+        solo pedido sin dato real se respeta la foto de la venta (que ya conoce el flete propio del producto). Los rechazados no
+        cuentan. Devuelve True si cambió."""
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    with p as (
+                        select count(*) as n, count(costo_logistico_real) as reales,
+                               sum(coalesce(costo_logistico_real, %s)) as total
+                        from pedidos
+                        where lead_id = %s and estado_local <> 'rechazado' and coalesce(status_id_rocketfy, 0) <> 3
+                    )
+                    update ventas v set costo_envio_negocio = p.total
+                    from p
+                    where v.lead_id = %s and v.estado <> 'cancelada' and (p.n > 1 or p.reales > 0)
+                    returning v.id
+                    """,
+                    (estimado_por_pedido, lead_id, lead_id),
+                )
+                return cur.fetchone() is not None
+
+    @staticmethod
     def marcar_entregada_si_corresponde(id_rocketfy: int) -> bool:
         """Rocketfy avisó «Entregado» de un pedido: la venta queda entregada cuando TODOS sus pedidos lo están (una venta
         puede tener varios). Los pedidos rechazados no cuentan. Devuelve True si la venta pasó a entregada ahora."""

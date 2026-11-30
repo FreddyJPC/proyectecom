@@ -112,3 +112,6 @@ class PedidoDetalleDTO:
     aviso_agencia_detalle: Optional[str] = None
     venta_entregada_en: Optional[str] = None
     pedidos_de_la_venta: List[Dict[str, Any]] = field(default_factory=list)
+    # Entrada 0.0.183: lo que cuesta despachar este pedido — lo real (si el dueño lo copió de Rocketfy) y el estimado.
+    costo_logistico_real: Optional[str] = None
+    costo_logistico_estimado: Optional[str] = None

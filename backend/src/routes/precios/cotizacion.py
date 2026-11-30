@@ -53,6 +53,8 @@ class ProductoPrecio:
     envio_gratis_desde_unidades: Optional[int] = None
     envio_gratis_desde_monto: Optional[Decimal] = None
     escalas: Sequence[Escala] = ()
+    # Entrada 0.0.183: de qué bodega sale (Rocketfy hace un pedido por bodega y cada uno paga su logística).
+    bodega: str = ""
 
 
 @dataclass(frozen=True)
@@ -199,6 +201,8 @@ class Cotizacion:
     piso: Optional[Decimal]
     minimo_regateo: Optional[Decimal]  # None = no se puede regatear este pedido
     regateo_vigente: bool
+    # Entrada 0.0.183: en cuántos pedidos sale en Rocketfy (uno por bodega). Con 2 o más, el dueño arma los pedidos a mano.
+    pedidos: int = 1
 
     @property
     def total(self) -> Decimal:
@@ -283,6 +287,7 @@ class Cotizacion:
             "piso": _m(self.piso),
             "minimo_regateo": _m(self.minimo_regateo),
             "regateo_vigente": self.regateo_vigente,
+            "pedidos": self.pedidos,
             "descuentos": self.descuentos(),
         }
 
@@ -390,7 +395,9 @@ def cotizar(datos: DatosCotizacion) -> Cotizacion:
     subtotal_lista = sum((l.precio_lista for l in lineas), CERO)
     subtotal = sum((l.precio for l in lineas), CERO)
 
-    piso = piso_del_pedido([l.costo for l in lineas], datos.ajustes)
+    # Cada bodega es un pedido aparte en Rocketfy y paga su propia logística: el piso de margen las cuenta todas.
+    pedidos = len({(datos.productos.get(i.sku).bodega if datos.productos.get(i.sku) else "") or "rocketfy" for l in lineas for i in l.items}) or 1
+    piso = piso_del_pedido([l.costo for l in lineas], datos.ajustes, pedidos=pedidos)
     piso_regateo = sum((l.piso_regateo for l in lineas), CERO)
     minimo = max(piso_regateo, piso) if piso is not None else piso_regateo
     minimo_regateo: Optional[Decimal] = minimo if minimo < subtotal else None
@@ -432,4 +439,5 @@ def cotizar(datos: DatosCotizacion) -> Cotizacion:
         piso=piso,
         minimo_regateo=minimo_regateo,
         regateo_vigente=regateo_vigente,
+        pedidos=pedidos,
     )

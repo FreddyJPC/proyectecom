@@ -80,6 +80,11 @@ class ProductoBotDetalleDTO:
     controla_stock: bool = True
     envio_incluido: bool = True
     costo_flete_estimado: Optional[str] = None
+    # Entrada 0.0.183
+    logistica_por_pedido: Optional[str] = None
+    bodega: Optional[str] = None
+    bodega_efectiva: str = ""
+    costo_logistico: Optional[str] = None
     entregas: List[dict] = field(default_factory=list)
     imagenes: List[dict] = field(default_factory=list)
     # Carpeta de las fotos de este producto en el bucket (`p<id>`): la app sube ahí.

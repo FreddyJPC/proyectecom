@@ -25,6 +25,8 @@ _COLUMNAS_PRODUCTO_BOT = (
     "metodos_pago_aceptados, preguntas_frecuentes, temas_no_responder, "
     "max_unidades_por_pedido, activo, imagen_url, estado, proveedor_id, categoria_id, "
     "costo_rocketfy, costo_propio, controla_stock, stock_ultimo, envio_incluido, costo_flete_estimado, "
+    # Entrada 0.0.183: logística propia del producto y su bodega (dos bodegas = dos pedidos en Rocketfy).
+    "logistica_por_pedido, bodega, "
     # ADR-017: reglas de precio del producto (todas nulas = se vende como siempre).
     "transferencia_tipo, transferencia_valor, regateo_tipo, regateo_valor, envio_gratis_desde_unidades, envio_gratis_desde_monto, "
     "creado_en, actualizado_en"
