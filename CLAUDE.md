@@ -328,6 +328,9 @@ posible y rotarlos.
   87 parámetros. Falta unir los dos pedidos de Ivan desde el panel.
 - **Conversaciones: arreglo del desplazamiento y «Ver detalle» en panel lateral (entrada 0.0.182) — DESPLEGADO 2026-11-30 (PR #61, solo frontend;
   Vercel `dpl_GL3aRdtX…`; reversa: Vercel `dpl_5na1VWcR…`).** Todo contenedor con desplazamiento propio lleva `relative` (CONCEPTOS §65).
+- **Costo logístico por partes (entrada 0.0.183) — DESPLEGADO 2026-11-30 (PR #62; migración **042** aplicada antes del código: 42 migraciones;
+  Railway `c3278af4`, Vercel `dpl_EfNygkNc…`; reversa: Railway `aec0d637`, Vercel `dpl_GL3aRdtX…`):** envío $7,50 + logística $1,74 + IVA 15 % =
+  $10,63 por pedido; bodega por producto; costo real por pedido. **No probado con pedidos reales.**
 - Código listo para desplegar: firma del webhook de WhatsApp, jobs bajo
   gunicorn (`ENABLE_SCHEDULER`), `gunicorn.conf.py`, `/health`.
 - **Pendiente:** crear el servicio en Railway y cargar variables, desplegar el
