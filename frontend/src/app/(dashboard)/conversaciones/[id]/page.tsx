@@ -196,40 +196,46 @@ function PanelDatos({
   const esInmuebles = conversacion.asistente === "inmuebles";
 
   return (
-    <div className="flex flex-col gap-6 p-4">
-      <AsistenteConversacion conversacion={conversacion} onCambio={onDatosGuardados} />
-
-      <section aria-labelledby="t-cliente" className="space-y-3 border-t pt-5">
-        <h2 id="t-cliente" className="flex items-center gap-2 text-sm font-semibold">
-          <UserRound className="size-4 text-muted-foreground" aria-hidden /> Cliente
+    // Orden por uso (entrada 0.0.182): lo que se mira y se toca casi siempre (la compra y el envío) arriba; lo que se consulta de
+    // vez en cuando (origen, quién atiende) al final. El primer bloque no lleva la línea divisoria de arriba.
+    <div className="flex flex-col gap-6 p-4 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0">
+      {!esInmuebles && (
+      <section aria-labelledby="t-pedido" className="space-y-3 border-t pt-5">
+        <h2 id="t-pedido" className="flex items-center gap-2 text-sm font-semibold">
+          <Package className="size-4 text-muted-foreground" aria-hidden /> Compra
         </h2>
         <dl className="space-y-3">
-          <Dato label="Nombre">{lead?.nombreCliente ?? (esInmuebles ? conversacion.nombre : undefined)}</Dato>
-          <Dato label="Canal">{nombreCanal(conversacion.canal)}</Dato>
-          <Dato label="Teléfono">
-            {telefono ? (
-              <a href={`tel:+${telefono}`} className="tabular text-primary underline-offset-2 hover:underline">
-                {formatPhone(telefono)}
-              </a>
-            ) : null}
-          </Dato>
-          <Dato label="Ciudad y provincia">{[lead?.canton, lead?.provincia].filter(Boolean).join(", ")}</Dato>
-          {!esInmuebles && (
-            <>
-              <Dato label="Cédula">{lead?.cedula ? <span className="tabular">{lead.cedula}</span> : undefined}</Dato>
-              <Dato label="Celular de contacto">
-                {lead?.telefonoContacto ? (
-                  <a href={`tel:${lead.telefonoContacto}`} className="tabular text-primary underline-offset-2 hover:underline">
-                    {lead.telefonoContacto}
-                  </a>
-                ) : undefined}
-              </Dato>
-              {lead?.correo && <Dato label="Correo">{lead.correo}</Dato>}
-            </>
-          )}
+          <Dato label="Producto">{lead?.productoNombre}</Dato>
+          {lead?.productoVariante && <Dato label="Variante">{lead.productoVariante}</Dato>}
+          <Dato label="Total">{lead?.total ? <span className="tabular font-semibold">{formatMoney(lead.total)}</span> : undefined}</Dato>
+          <Dato label="Método de pago">{lead?.metodoPago}</Dato>
+          <Dato label="Estado del lead">{lead?.estado?.replace(/_/g, " ")}</Dato>
         </dl>
-      </section>
 
+        {lead?.idPedidoRocketfy && lead?.idPedidoLocal && (
+          <Button variant="outline" asChild className="w-full">
+            <Link href={`/pedidos/${lead.idPedidoLocal}`}>Ver pedido #{lead.idPedidoLocal}</Link>
+          </Button>
+        )}
+        {puedeCrearPedido && (
+          <Button asChild className="w-full">
+            <Link href={`/pedidos/nuevo?${paramsPedido.toString()}`}>Crear pedido con estos datos</Link>
+          </Button>
+        )}
+        {/* El dueño creó el pedido a mano en el panel de Rocketfy: se une a esta venta para que no se cree otro (pendiente #89). */}
+        {puedeEditarEnvio && (
+          <PedidoRocketfyDialog
+            conversacionId={String(conversacion.id)}
+            onListo={onDatosGuardados}
+            trigger={
+              <Button variant="outline" className="w-full">
+                <PackageCheck /> Ya hice el pedido en Rocketfy
+              </Button>
+            }
+          />
+        )}
+      </section>
+      )}
       {!esInmuebles && (
       <section aria-labelledby="t-envio" className="space-y-3 border-t pt-5">
         <h2 id="t-envio" className="flex items-center gap-2 text-sm font-semibold">
@@ -283,47 +289,36 @@ function PanelDatos({
         )}
       </section>
       )}
-
-      <OrigenCliente conversacion={conversacion} />
-
-      {!esInmuebles && (
-      <section aria-labelledby="t-pedido" className="space-y-3 border-t pt-5">
-        <h2 id="t-pedido" className="flex items-center gap-2 text-sm font-semibold">
-          <Package className="size-4 text-muted-foreground" aria-hidden /> Compra
+      <section aria-labelledby="t-cliente" className="space-y-3 border-t pt-5">
+        <h2 id="t-cliente" className="flex items-center gap-2 text-sm font-semibold">
+          <UserRound className="size-4 text-muted-foreground" aria-hidden /> Cliente
         </h2>
         <dl className="space-y-3">
-          <Dato label="Producto">{lead?.productoNombre}</Dato>
-          {lead?.productoVariante && <Dato label="Variante">{lead.productoVariante}</Dato>}
-          <Dato label="Total">{lead?.total ? <span className="tabular font-semibold">{formatMoney(lead.total)}</span> : undefined}</Dato>
-          <Dato label="Método de pago">{lead?.metodoPago}</Dato>
-          <Dato label="Estado del lead">{lead?.estado?.replace(/_/g, " ")}</Dato>
+          <Dato label="Nombre">{lead?.nombreCliente ?? (esInmuebles ? conversacion.nombre : undefined)}</Dato>
+          <Dato label="Canal">{nombreCanal(conversacion.canal)}</Dato>
+          <Dato label="Teléfono">
+            {telefono ? (
+              <a href={`tel:+${telefono}`} className="tabular text-primary underline-offset-2 hover:underline">
+                {formatPhone(telefono)}
+              </a>
+            ) : null}
+          </Dato>
+          <Dato label="Ciudad y provincia">{[lead?.canton, lead?.provincia].filter(Boolean).join(", ")}</Dato>
+          {!esInmuebles && (
+            <>
+              <Dato label="Cédula">{lead?.cedula ? <span className="tabular">{lead.cedula}</span> : undefined}</Dato>
+              <Dato label="Celular de contacto">
+                {lead?.telefonoContacto ? (
+                  <a href={`tel:${lead.telefonoContacto}`} className="tabular text-primary underline-offset-2 hover:underline">
+                    {lead.telefonoContacto}
+                  </a>
+                ) : undefined}
+              </Dato>
+              {lead?.correo && <Dato label="Correo">{lead.correo}</Dato>}
+            </>
+          )}
         </dl>
-
-        {lead?.idPedidoRocketfy && lead?.idPedidoLocal && (
-          <Button variant="outline" asChild className="w-full">
-            <Link href={`/pedidos/${lead.idPedidoLocal}`}>Ver pedido #{lead.idPedidoLocal}</Link>
-          </Button>
-        )}
-        {puedeCrearPedido && (
-          <Button asChild className="w-full">
-            <Link href={`/pedidos/nuevo?${paramsPedido.toString()}`}>Crear pedido con estos datos</Link>
-          </Button>
-        )}
-        {/* El dueño creó el pedido a mano en el panel de Rocketfy: se une a esta venta para que no se cree otro (pendiente #89). */}
-        {puedeEditarEnvio && (
-          <PedidoRocketfyDialog
-            conversacionId={String(conversacion.id)}
-            onListo={onDatosGuardados}
-            trigger={
-              <Button variant="outline" className="w-full">
-                <PackageCheck /> Ya hice el pedido en Rocketfy
-              </Button>
-            }
-          />
-        )}
       </section>
-      )}
-
       <section aria-labelledby="t-notas" className="space-y-3 border-t pt-5">
         <h2 id="t-notas" className="flex items-center gap-2 text-sm font-semibold">
           <NotebookPen className="size-4 text-muted-foreground" aria-hidden /> Notas internas
@@ -342,6 +337,10 @@ function PanelDatos({
           )}
         </Button>
       </section>
+      <OrigenCliente conversacion={conversacion} />
+      <div className="border-t pt-5">
+        <AsistenteConversacion conversacion={conversacion} onCambio={onDatosGuardados} />
+      </div>
     </div>
   );
 }
@@ -500,6 +499,9 @@ export default function ConversacionDetallePage() {
   const nota = notaLocal ?? conversacion.notasInternas ?? "";
   const notaCambiada = notaLocal !== null && notaLocal !== (conversacion.notasInternas ?? "");
 
+  // Algo en el detalle espera al dueño: la agencia por definir.
+  const hayAlgoPorHacer = lead?.tipoEntrega === "agencia" && !lead?.agenciaDefinidaEn && !esInmuebles;
+
   const panel = (
     <PanelDatos
       lead={lead}
@@ -529,15 +531,24 @@ export default function ConversacionDetallePage() {
               <span className="tabular truncate text-xs text-muted-foreground">{lineaDeCanal(conversacion)}</span>
             </div>
           </div>
+          {/* Entrada 0.0.182: el detalle (compra, envío, cliente, notas, origen) ya no es una tercera columna fija que apretaba el
+              chat: se abre en un panel lateral, en cualquier tamaño de pantalla. El punto avisa que hay algo por hacer ahí. */}
           <Sheet open={panelAbierto} onOpenChange={setPanelAbierto}>
             <SheetTrigger asChild>
-              <Button variant="outline" size="icon" aria-label="Ver datos del cliente" className="shrink-0 xl:hidden">
+              <Button variant="outline" className="relative h-10 shrink-0 max-sm:w-10 max-sm:px-0">
                 <Info />
+                <span className="max-sm:sr-only">Ver detalle</span>
+                {hayAlgoPorHacer && (
+                  <>
+                    <span className="absolute -top-1 -right-1 size-3 rounded-full bg-status-danger ring-2 ring-card" aria-hidden />
+                    <span className="sr-only">(falta definir la agencia)</span>
+                  </>
+                )}
               </Button>
             </SheetTrigger>
-            <SheetContent className="w-full overflow-y-auto sm:max-w-sm">
+            <SheetContent className="w-full overflow-y-auto sm:max-w-md">
               <SheetHeader className="border-b">
-                <SheetTitle>Datos del cliente</SheetTitle>
+                <SheetTitle>Detalle del cliente</SheetTitle>
                 <SheetDescription>{nombre}</SheetDescription>
               </SheetHeader>
               {panel}
@@ -687,28 +698,6 @@ export default function ConversacionDetallePage() {
           </div>
         )}
 
-        {/* Estado de la ventana de mensajería de WhatsApp */}
-        {conversacion.ventanaAbierta ? (
-          <div className="flex items-center gap-2 border-b bg-status-success-soft px-4 py-2 text-xs text-status-success-ink sm:text-sm">
-            <Clock className="size-3.5 shrink-0" aria-hidden />
-            <span>
-              Puedes responder libremente.
-              {conversacion.ventanaExpiraEn && (
-                <>
-                  {" "}
-                  Se cierra en <strong className="font-semibold">{tiempoRestante(conversacion.ventanaExpiraEn)}</strong>
-                  <span className="hidden sm:inline"> ({formatFechaHora(conversacion.ventanaExpiraEn)})</span>.
-                </>
-              )}
-            </span>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2 border-b bg-status-warning-soft px-4 py-2 text-xs text-status-warning-ink sm:text-sm">
-            <Clock className="size-3.5 shrink-0" aria-hidden />
-            <span>La ventana de WhatsApp está cerrada: solo puedes escribir cuando el cliente vuelva a hablar.</span>
-          </div>
-        )}
-
         {/* Mensajes */}
         <div
           ref={scrollRef}
@@ -716,7 +705,7 @@ export default function ConversacionDetallePage() {
           tabIndex={0}
           aria-label="Mensajes de la conversación"
           aria-live="polite"
-          className="min-h-0 flex-1 space-y-1.5 overflow-y-auto bg-muted/40 px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          className="relative min-h-0 flex-1 space-y-1.5 overflow-y-auto bg-muted/40 px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
           {mensajes.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">Sin mensajes todavía.</p>}
           {mensajes.map((m, i) => {
@@ -738,8 +727,32 @@ export default function ConversacionDetallePage() {
           })}
         </div>
 
+        {/* Estado de la ventana de 24 h de WhatsApp: una línea pegada al campo de respuesta, que es donde importa (entrada
+            0.0.182; antes era otra franja arriba del chat que se sumaba a la del estado). */}
+        <p
+          className={cn(
+            "flex items-center gap-1.5 border-t px-4 py-1.5 text-xs",
+            conversacion.ventanaAbierta ? "bg-card text-muted-foreground" : "bg-status-warning-soft text-status-warning-ink",
+          )}
+        >
+          <Clock className="size-3.5 shrink-0" aria-hidden />
+          {conversacion.ventanaAbierta ? (
+            <span>
+              Puedes responder libremente
+              {conversacion.ventanaExpiraEn && (
+                <>
+                  {" "}· se cierra en <strong className="font-semibold">{tiempoRestante(conversacion.ventanaExpiraEn)}</strong>
+                  <span className="hidden sm:inline"> ({formatFechaHora(conversacion.ventanaExpiraEn)})</span>
+                </>
+              )}
+            </span>
+          ) : (
+            <span>Ventana de WhatsApp cerrada: podrás escribir cuando el cliente vuelva a hablar.</span>
+          )}
+        </p>
+
         {/* Campo de respuesta, siempre visible abajo */}
-        <form onSubmit={handleEnviar} className="flex items-end gap-2 border-t bg-card p-3">
+        <form onSubmit={handleEnviar} className="flex items-end gap-2 bg-card p-3 pt-2">
           <EnviarArchivoDialog conversacionId={id} deshabilitado={!conversacion.ventanaAbierta} onEnviado={recargar} />
           {conversacion.asistente !== "inmuebles" && (
             <EnviarMaterialDialog
@@ -756,7 +769,7 @@ export default function ConversacionDetallePage() {
             onChange={(e) => setMensaje(e.target.value)}
             onKeyDown={alTeclear}
             aria-label="Escribe una respuesta"
-            placeholder={conversacion.ventanaAbierta ? "Escribe una respuesta…" : "Ventana cerrada: no se puede enviar texto libre"}
+            placeholder={conversacion.ventanaAbierta ? "Escribe una respuesta…" : "Ventana cerrada"}
             className="max-h-36 min-h-10 resize-none py-2.5"
           />
           <Button
@@ -771,10 +784,6 @@ export default function ConversacionDetallePage() {
         </form>
       </div>
 
-      {/* Panel de datos fijo en pantallas muy anchas */}
-      <aside className="hidden w-80 shrink-0 overflow-y-auto border-l bg-card xl:block" aria-label="Datos del cliente">
-        {panel}
-      </aside>
     </div>
   );
 }

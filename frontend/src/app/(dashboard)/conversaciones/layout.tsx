@@ -22,10 +22,13 @@ export default function ConversacionesLayout({ children }: { children: ReactNode
   const enDetalle = pathname !== "/conversaciones";
 
   return (
-    <div className="-mx-4 -mt-4 -mb-28 flex h-[calc(100dvh-7.5rem-env(safe-area-inset-bottom))] md:-mx-6 md:-mt-6 md:-mb-8 md:h-[calc(100dvh-3.5rem)]">
+    // `relative overflow-hidden`: lo que tenga posición absoluta adentro (p. ej. un texto solo para lectores de pantalla, `sr-only`)
+    // queda contenido en la bandeja. Sin esto, uno de esos textos dentro de un panel con desplazamiento «se escapaba» y estiraba
+    // la página entera (se podía bajar más allá del chat; arreglado en la entrada 0.0.182).
+    <div className="relative -mx-4 -mt-4 -mb-28 flex h-[calc(100dvh-7.5rem-env(safe-area-inset-bottom))] overflow-hidden md:-mx-6 md:-mt-6 md:-mb-8 md:h-[calc(100dvh-3.5rem)]">
       <aside
         className={cn(
-          "min-h-0 w-full flex-col bg-card lg:flex lg:w-[24rem] lg:shrink-0 lg:border-r xl:w-[26rem]",
+          "relative min-h-0 w-full flex-col bg-card lg:flex lg:w-[24rem] lg:shrink-0 lg:border-r xl:w-[26rem]",
           enDetalle ? "hidden" : "flex",
         )}
       >

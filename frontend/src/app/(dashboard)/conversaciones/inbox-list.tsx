@@ -177,7 +177,7 @@ export function InboxList() {
         />
       </div>
 
-      <div className={cn("min-h-0 flex-1 overflow-y-auto transition-opacity", actualizando && data && "opacity-70")}>
+      <div className={cn("relative min-h-0 flex-1 overflow-y-auto transition-opacity", actualizando && data && "opacity-70")}>
         {cargando ? (
           <ListSkeleton />
         ) : error && !data ? (
