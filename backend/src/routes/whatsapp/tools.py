@@ -591,6 +591,14 @@ def herramientas_de_victoria(enviar_fotos: bool) -> List[HerramientaLLM]:
 
 # Cómo ofrece Victoria el descuento por transferencia: una vez, como oportunidad y con el total que calcula el sistema. Sin
 # insistir: si el cliente prefiere pagar al recibir, se sigue con eso (el dueño quiere que la gente lo conozca, no presionarla).
+# Conversación de Ivan (+593 97 901 5458, entrada 0.0.180): pidió tablas de picar, que no estaban publicadas, y se vendieron porque
+# el dueño las buscó en el catálogo de Rocketfy. Un «no lo tenemos» de Victoria habría perdido esa venta (pendiente #98).
+NO_LO_NIEGUES = (
+    "Si el cliente pidió un producto que no está en esta lista, NUNCA le digas que no lo tenemos ni que solo vendemos esto: "
+    "puede estar en nuestro catálogo general. Dile con naturalidad que un asesor le confirma si lo tenemos y su precio, y usa "
+    "pasar_a_asesor con tipo otros_productos."
+)
+
 OFERTA_TRANSFERENCIA = (
     "Dilo desde que presentas el producto, en la misma frase del precio de pagar al recibir, con tus palabras (por ejemplo: "
     "«está en $X con envío gratis pagando al recibir, o en $Y si paga por adelantado por transferencia»). Así el cliente lo "
@@ -948,7 +956,7 @@ class HerramientasVictoria:
         if producto is None and consulta:
             producto = self._buscar_producto_activo_por_nombre(consulta)
         if not self._esta_activo(producto):
-            return f"No encontré ese producto entre los disponibles. {self._texto_catalogo_disponible()}"
+            return f"No encontré ese producto entre los que atiendes. {self._texto_catalogo_disponible()} {NO_LO_NIEGUES}"
         return formatear_ficha_producto(producto, self._entregas.listar(producto["sku"], solo_activas=True))
 
     def _handle_enviar_foto_producto(self, lead_id: int, conversacion_id: int, entrada: dict) -> str:
@@ -962,7 +970,7 @@ class HerramientasVictoria:
         if producto is None and consulta:
             producto = self._buscar_producto_activo_por_nombre(consulta)
         if not self._esta_activo(producto):
-            return f"No encontré ese producto entre los disponibles. {self._texto_catalogo_disponible()}"
+            return f"No encontré ese producto entre los que atiendes. {self._texto_catalogo_disponible()} {NO_LO_NIEGUES}"
 
         galeria = galeria_para_enviar(self._imagenes.listar(producto["sku"]))
         if not galeria:
@@ -1075,8 +1083,9 @@ class HerramientasVictoria:
                 extra=contexto,
             )
             return (
-                f"No encontré ese producto en el catálogo. {self._texto_catalogo_disponible()} "
-                "Pregúntale al cliente cuál de estos quiere antes de registrar de nuevo."
+                f"No encontré ese producto entre los que atiendes. {self._texto_catalogo_disponible()} "
+                "Si fue un error al escribir el nombre o el SKU, pregúntale al cliente cuál de estos quiere antes de registrar de "
+                f"nuevo. {NO_LO_NIEGUES}"
             )
 
         cantidad = _leer_cantidad(entrada.get("cantidad"))
