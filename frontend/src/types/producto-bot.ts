@@ -113,6 +113,14 @@ export type ProductoBotDetalle = {
   envioIncluido: boolean;
   /** Lo que cuesta el flete de ESTE producto; vacío = se usa el envío estimado general. */
   costoFleteEstimado: string | null;
+  /** Logística propia de ESTE producto (sin caja, otro costo de preparación); vacío = la general. */
+  logisticaPorPedido: string | null;
+  /** Bodega de Rocketfy anotada a mano; vacío = se deduce del inicio del SKU. */
+  bodega: string | null;
+  /** La bodega con la que se cuenta (anotada o deducida). */
+  bodegaEfectiva: string;
+  /** Lo que cuesta despachar un pedido de este producto: envío + logística + IVA. */
+  costoLogistico: string;
   entregas: OpcionEntrega[];
   imagenes: ImagenProducto[];
   /** Carpeta de las fotos de este producto dentro del bucket (`p<id>`): la app sube ahí. */
@@ -204,6 +212,7 @@ export type RecomendacionPrecio = {
   costo: string | null;
   /** Precio mínimo con el que se puede publicar. */
   piso: string;
+  /** Lo que cuesta despachar un pedido de este producto: envío + logística + IVA (entrada 0.0.183). */
   envioEstimado: string;
   otrosCostosFijos: string;
   otrosCostosPct: string;
@@ -228,7 +237,14 @@ export type Redondeo = "terminado_99" | "ninguno";
 export type AjustesNegocio = {
   margenMinimoPct: string;
   margenObjetivoPct: string;
+  /** Envío promedio de Servientrega, sin IVA (entrada 0.0.183). */
   envioEstimado: string;
+  /** Lo que cobra Rocketfy por preparar cada pedido (fulfillment + caja), sin IVA. */
+  logisticaPorPedido: string;
+  /** IVA que se suma sobre el envío y la logística (%). */
+  ivaLogisticaPct: string;
+  /** Lo calcula el backend: (envío + logística) × (1 + IVA). Lo que cuesta despachar un pedido. */
+  costoLogisticoPedido: string;
   otrosCostosFijos: string;
   otrosCostosPct: string;
   redondeo: Redondeo;
@@ -248,6 +264,8 @@ export type GuardarAjustesInput = Pick<
   | "margenMinimoPct"
   | "margenObjetivoPct"
   | "envioEstimado"
+  | "logisticaPorPedido"
+  | "ivaLogisticaPct"
   | "otrosCostosFijos"
   | "otrosCostosPct"
   | "redondeo"

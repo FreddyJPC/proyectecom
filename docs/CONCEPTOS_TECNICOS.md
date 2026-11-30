@@ -1900,3 +1900,20 @@ Algunos elementos se dibujan «flotando» (posición absoluta): por ejemplo los 
 propia (`relative`); si no hay ninguno, respecto a la página entera. Si está dentro de un panel con desplazamiento que NO es
 `relative`, el panel no lo recorta: se sale y la página crece (eso pasaba en Conversaciones al abrir un chat). La regla: todo
 contenedor con desplazamiento propio (`overflow-y-auto`) lleva `relative`, y la bandeja completa `overflow-hidden`.
+
+## 66. Lo que cuesta despachar un pedido: envío + logística + IVA, y por qué importa la bodega (entrada 0.0.183)
+
+Rocketfy no cobra «un envío»: en el detalle de cada pedido muestra **tres partes**:
+- **Envío** de Servientrega: cambia con la ciudad y el peso ($6,40 en la Costa, $7,73 en la Sierra en los pedidos vistos).
+- **Logística** del proveedor: preparar el pedido (*fulfillment*, $0,74) y la caja ($1,00).
+- **IVA** (15 %), sumado aparte al final.
+
+La app guarda cada parte por separado en «Ajustes de precios» y calcula (envío + logística) × 1,15 = **$10,63** por pedido. Con ese
+número calcula el precio mínimo y la ganancia. Un producto puede corregir su parte (un flete más caro si pesa, $0,74 si no lleva caja).
+
+**La bodega.** Si el cliente compra dos productos que salen de bodegas distintas, Rocketfy arma **dos pedidos**, y cada uno paga su
+envío y su logística (caso de Ivan: $21,26 en vez de $10,63). La app deduce la bodega del número al inicio del código del producto
+(`2067-…`); se puede corregir en la ficha. Con dos bodegas el precio mínimo sube y Victoria no crea el pedido: lo pasa a un asesor.
+
+**Estimado y real.** Antes de vender solo se puede estimar. Después, el dueño puede copiar en el pedido lo que Rocketfy cobró de verdad
+(«Coste logística»); la ganancia de la venta usa ese número. Así los reportes quedan con el costo real.

@@ -6,7 +6,7 @@ const axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const BASE = "http://localhost:3100";
 const exe = process.env.CHROMIUM_PATH || undefined;
 const SOLO = (process.env.ONLY || "").split(",").filter(Boolean);
-const rutas = ["/login", "/", "/conversaciones", "/conversaciones/301", "/conversaciones/291", "/leads", "/pedidos", "/pedidos/1040", "/pedidos/1036", "/pedidos/1028", "/pedidos/nuevo", "/incidencias", "/catalogo", "/catalogo?tab=mis-productos", "/catalogo?tab=monitoreados", "/catalogo/producto/AUD-BT-001", "/catalogo/producto/LMP-LED-220", "/catalogo/producto/CAM-SEG-360", "/catalogo/producto/PROP-0001", "/catalogo/producto/PROP-0002", "/catalogo/propio/nuevo", "/gestion", "/anuncios", "/ofertas", "/ofertas/nueva", "/ofertas/1", "/ofertas/2", "/metricas", "/aprendizaje", "/conversaciones/294", "/parametros", "/parametros/instrucciones", "/parametros/cuentas", "/parametros/meta", "/inmuebles", "/inmuebles/1", "/inmuebles/nueva", "/agenda", "/conversaciones/288", "/conversaciones/296"];
+const rutas = ["/login", "/", "/conversaciones", "/conversaciones/301", "/conversaciones/291", "/leads", "/pedidos", "/pedidos/1040", "/pedidos/1036", "/pedidos/1028", "/pedidos/nuevo", "/incidencias", "/catalogo", "/catalogo?tab=mis-productos", "/catalogo?tab=monitoreados", "/catalogo/producto/AUD-BT-001", "/catalogo/producto/LMP-LED-220", "/catalogo/producto/CAM-SEG-360", "/catalogo/producto/PROP-0001", "/catalogo/producto/PROP-0002", "/catalogo/propio/nuevo", "/gestion", "/anuncios", "/ofertas", "/ofertas/nueva", "/ofertas/1", "/ofertas/2", "/metricas", "/aprendizaje", "/conversaciones/294", "/parametros", "/parametros/instrucciones", "/parametros/cuentas", "/parametros/meta", "/inmuebles", "/inmuebles/1", "/inmuebles/nueva", "/agenda", "/conversaciones/288", "/conversaciones/296", "/conversaciones/299"];
 const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
 const resumen = new Map();
 const SIN_INFOS = process.env.SIN_INFOS === "1"; // SIN_INFOS=1 salta los cuadros ⓘ (más rápido)
@@ -125,7 +125,7 @@ for (const theme of ["light", "dark"]) {
       // Cuadros que solo existen al abrirlos: también se auditan.
       if (r === "/catalogo/producto/LMP-LED-220") {
         await page.getByRole("button", { name: "Ajustes de precios" }).click();
-        await page.getByLabel("Costo de envío estimado (USD)").waitFor();
+        await page.getByLabel("Envío promedio de Servientrega (USD, sin IVA)").waitFor();
         await page.waitForTimeout(300);
         await auditar(r + " [ajustes abierto]");
         if (!SIN_INFOS) infosAuditados += await auditarInfos(r + " [ajustes abierto]", true);
@@ -184,7 +184,7 @@ for (const theme of ["light", "dark"]) {
         await page.waitForTimeout(300);
 
         await page.getByRole("button", { name: "Abrir ajustes" }).click();
-        await page.getByLabel("Costo de envío estimado (USD)").waitFor();
+        await page.getByLabel("Envío promedio de Servientrega (USD, sin IVA)").waitFor();
         await page.waitForTimeout(300);
         await auditar(r + " [ajustes de precios]");
         if (!SIN_INFOS) infosAuditados += await auditarInfos(r + " [ajustes de precios]", true);

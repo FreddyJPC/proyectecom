@@ -20,6 +20,8 @@ import { Campo, descripcionDe } from "./producto/[sku]/campo";
 
 type Formulario = {
   envioEstimado: string;
+  logisticaPorPedido: string;
+  ivaLogisticaPct: string;
   margenMinimoPct: string;
   margenObjetivoPct: string;
   otrosCostosFijos: string;
@@ -32,6 +34,8 @@ type Formulario = {
 function desdeAjustes(a: AjustesNegocio): Formulario {
   return {
     envioEstimado: a.envioEstimado,
+    logisticaPorPedido: a.logisticaPorPedido ?? "1.74",
+    ivaLogisticaPct: a.ivaLogisticaPct ?? "15.00",
     margenMinimoPct: a.margenMinimoPct,
     margenObjetivoPct: a.margenObjetivoPct,
     otrosCostosFijos: a.otrosCostosFijos,
@@ -49,6 +53,12 @@ function revisar(f: Formulario): { cuerpo: GuardarAjustesInput | null; errores: 
 
   const envio = normalizarMonto(f.envioEstimado, true);
   if (envio == null || Number(envio) > 1000) errores.envioEstimado = "Escribe un monto entre 0 y 1000, por ejemplo 5.00.";
+
+  const logistica = normalizarMonto(f.logisticaPorPedido, true);
+  if (logistica == null || Number(logistica) > 1000) errores.logisticaPorPedido = "Escribe un monto entre 0 y 1000, por ejemplo 1.74.";
+
+  const iva = normalizarPorcentaje(f.ivaLogisticaPct);
+  if (iva == null) errores.ivaLogisticaPct = "Escribe un porcentaje entre 0 y 99.99, por ejemplo 15.";
 
   const minimo = normalizarPorcentaje(f.margenMinimoPct);
   if (minimo == null) errores.margenMinimoPct = "Escribe un porcentaje entre 0 y 99.99, por ejemplo 25.";
@@ -74,12 +84,14 @@ function revisar(f: Formulario): { cuerpo: GuardarAjustesInput | null; errores: 
   const pruebas = /^\d{1,4}$/.test(f.topePruebasDia.trim()) ? Number(f.topePruebasDia.trim()) : null;
   if (pruebas == null || pruebas < 1 || pruebas > 1000) errores.topePruebasDia = "Escribe un número entero entre 1 y 1000.";
 
-  if (Object.keys(errores).length > 0 || envio == null || minimo == null || objetivo == null || fijos == null || otros == null || tope == null || pruebas == null) {
+  if (Object.keys(errores).length > 0 || envio == null || logistica == null || iva == null || minimo == null || objetivo == null || fijos == null || otros == null || tope == null || pruebas == null) {
     return { cuerpo: null, errores };
   }
   return {
     cuerpo: {
       envioEstimado: envio,
+      logisticaPorPedido: logistica,
+      ivaLogisticaPct: iva,
       margenMinimoPct: minimo,
       margenObjetivoPct: objetivo,
       otrosCostosFijos: fijos,
@@ -192,13 +204,13 @@ function FormularioAjustes({ ajustes, onGuardado }: { ajustes: AjustesNegocio; o
       <div className="grid gap-5 py-1">
         <Campo
           id="envioEstimado"
-          label="Costo de envío estimado (USD)"
+          label="Envío promedio de Servientrega (USD, sin IVA)"
           error={errores.envioEstimado}
-          ayuda="Un promedio de lo que te cobran por envío."
+          ayuda="Solo el envío, sin logística ni IVA."
           info={
-            <InfoButton titulo="Costo de envío estimado">
-              <p>Rocketfy no cotiza el envío antes de vender, así que la app usa un valor estimado para calcular tu precio mínimo y tu margen.</p>
-              <p>Pon un promedio de lo que te cobran por tus envíos: lo ves en el panel de Rocketfy.</p>
+            <InfoButton titulo="Envío promedio">
+              <p>Rocketfy no cotiza el envío antes de vender, así que la app usa un promedio para calcular tu precio mínimo y tu margen.</p>
+              <p>Pon solo el «Envío» que ves en el detalle de cada pedido de Rocketfy, sin IVA. En los pedidos que vimos iba de $6,40 (Costa) a $7,73 (Sierra).</p>
               <p>Si un producto pesa mucho o poco, anota su flete propio en su ficha (sección «Envío»): ese número reemplaza a este estimado solo para ese producto.</p>
             </InfoButton>
           }
@@ -214,6 +226,61 @@ function FormularioAjustes({ ajustes, onGuardado }: { ajustes: AjustesNegocio; o
             className="tabular max-w-40"
           />
         </Campo>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Campo
+            id="logisticaPorPedido"
+            label="Logística por pedido (USD, sin IVA)"
+            error={errores.logisticaPorPedido}
+            ayuda="Preparar el pedido y la caja."
+            info={
+              <InfoButton titulo="Logística por pedido">
+                <p>Lo que Rocketfy cobra por preparar cada pedido, aparte del envío: el fulfillment ($0,74) y la caja ($1,00) en los pedidos que vimos.</p>
+                <p>Si un producto no lleva caja o cuesta distinto, corrígelo en su ficha (sección «Envío»).</p>
+                <p>Si Rocketfy separa una venta en dos pedidos (productos de bodegas distintas), cada pedido paga su envío y su logística.</p>
+              </InfoButton>
+            }
+          >
+            <Input
+              id="logisticaPorPedido"
+              inputMode="decimal"
+              autoComplete="off"
+              value={form.logisticaPorPedido}
+              onChange={(e) => poner("logisticaPorPedido", e.target.value)}
+              aria-invalid={Boolean(errores.logisticaPorPedido)}
+              aria-describedby={descripcionDe("logisticaPorPedido", true, errores.logisticaPorPedido)}
+              className="tabular max-w-40"
+            />
+          </Campo>
+          <Campo
+            id="ivaLogisticaPct"
+            label="IVA sobre envío y logística (%)"
+            error={errores.ivaLogisticaPct}
+            ayuda="En Ecuador, 15."
+            info={
+              <InfoButton titulo="IVA sobre envío y logística">
+                <p>Rocketfy suma el IVA aparte, al final del detalle del pedido. La app lo agrega al envío y a la logística.</p>
+                <InfoAviso>
+                  <p>En los pedidos que vimos el IVA se cobró sobre el envío y la caja, no sobre el fulfillment. La app lo aplica a todo: es unos centavos más prudente.</p>
+                </InfoAviso>
+                <p>Los productos propios no pasan por Rocketfy: a ellos no se les suma IVA ni logística.</p>
+              </InfoButton>
+            }
+          >
+            <Input
+              id="ivaLogisticaPct"
+              inputMode="decimal"
+              autoComplete="off"
+              value={form.ivaLogisticaPct}
+              onChange={(e) => poner("ivaLogisticaPct", e.target.value)}
+              aria-invalid={Boolean(errores.ivaLogisticaPct)}
+              aria-describedby={descripcionDe("ivaLogisticaPct", true, errores.ivaLogisticaPct)}
+              className="tabular max-w-40"
+            />
+          </Campo>
+        </div>
+
+        <TotalPorPedido envio={form.envioEstimado} logistica={form.logisticaPorPedido} iva={form.ivaLogisticaPct} />
 
         {calibracion && (
           <div className="-mt-2 rounded-lg bg-status-info-soft p-3 text-sm text-status-info-ink">
@@ -422,5 +489,24 @@ function FormularioAjustes({ ajustes, onGuardado }: { ajustes: AjustesNegocio; o
         </Button>
       </DialogFooter>
     </form>
+  );
+}
+
+/** Lo que cuesta despachar un pedido de Rocketfy con lo que está escrito: (envío + logística) × (1 + IVA). Se calcula en
+ * centavos (enteros) para no usar decimales flotantes con dinero; el número que vale es el que guarda el backend. */
+function TotalPorPedido({ envio, logistica, iva }: { envio: string; logistica: string; iva: string }) {
+  const e = normalizarMonto(envio, true);
+  const l = normalizarMonto(logistica, true);
+  const i = normalizarPorcentaje(iva);
+  if (e == null || l == null || i == null) return null;
+  const centavos = (m: string) => Number.parseInt(m.replace(".", ""), 10); // "7.50" -> 750 (siempre viene con 2 decimales)
+  const base = centavos(e) + centavos(l);
+  const total = Math.round((base * (10000 + centavos(i))) / 10000);
+  const texto = `${Math.floor(total / 100)}.${String(total % 100).padStart(2, "0")}`;
+  return (
+    <div className="-mt-2 flex flex-wrap items-baseline justify-between gap-2 rounded-lg bg-muted/60 p-3 text-sm">
+      <span>Cada pedido de Rocketfy te cuesta, con IVA</span>
+      <strong className="tabular">{formatMoney(texto)}</strong>
+    </div>
   );
 }

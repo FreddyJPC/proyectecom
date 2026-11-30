@@ -60,3 +60,6 @@ Notas:
   `PUT /conversaciones/<id>/datos-envio`, con un 422 y sugerencia si la ciudad contiene «inventad»); las demás muestran entrega a domicilio
   con referencia, y la 301 una ubicación compartida. `/aprendizaje` trae 6 casos de ejemplo (3 por revisar), `/aprendizaje/resumen` y
   `PATCH /aprendizaje/<id>` (en memoria).
+- Costo logístico (entrada 0.0.183): los Ajustes traen envío $7,50 + logística $1,74 + IVA 15 % (`costoLogisticoPedido` $10,63); cada producto trae
+  `bodegaEfectiva` y `costoLogistico`; el pedido 1030 tiene un costo real anotado ($10,69) y `PUT /pedidos/<id>/logistica-real` lo cambia en memoria;
+  la conversación 299 (Lucía) tiene una cotización de 2 bodegas (aviso «Salen de 2 bodegas distintas»).

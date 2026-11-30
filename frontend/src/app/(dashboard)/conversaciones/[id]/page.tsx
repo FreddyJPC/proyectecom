@@ -204,6 +204,15 @@ function PanelDatos({
         <h2 id="t-pedido" className="flex items-center gap-2 text-sm font-semibold">
           <Package className="size-4 text-muted-foreground" aria-hidden /> Compra
         </h2>
+        {/* Entrada 0.0.183: productos de bodegas distintas = varios pedidos en Rocketfy. Victoria no crea ninguno: lo hace el dueño. */}
+        {(lead?.pedidosRocketfy ?? 1) > 1 && lead?.idPedidoRocketfy == null && (
+          <div role="status" className="space-y-1 rounded-lg bg-status-warning-soft p-3 text-sm text-status-warning-ink">
+            <p className="flex items-start gap-2 font-medium">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> Salen de {lead?.pedidosRocketfy} bodegas distintas
+            </p>
+            <p>Rocketfy los separa en {lead?.pedidosRocketfy} pedidos. Créalos en Rocketfy, une el primero con «Ya hice el pedido en Rocketfy» y los demás con «Unir otro pedido de esta venta».</p>
+          </div>
+        )}
         <dl className="space-y-3">
           <Dato label="Producto">{lead?.productoNombre}</Dato>
           {lead?.productoVariante && <Dato label="Variante">{lead.productoVariante}</Dato>}
@@ -500,7 +509,9 @@ export default function ConversacionDetallePage() {
   const notaCambiada = notaLocal !== null && notaLocal !== (conversacion.notasInternas ?? "");
 
   // Algo en el detalle espera al dueño: la agencia por definir.
-  const hayAlgoPorHacer = lead?.tipoEntrega === "agencia" && !lead?.agenciaDefinidaEn && !esInmuebles;
+  const faltaAgencia = lead?.tipoEntrega === "agencia" && !lead?.agenciaDefinidaEn;
+  const variasBodegas = (lead?.pedidosRocketfy ?? 1) > 1 && lead?.idPedidoRocketfy == null;
+  const hayAlgoPorHacer = (faltaAgencia || variasBodegas) && !esInmuebles;
 
   const panel = (
     <PanelDatos
@@ -541,7 +552,7 @@ export default function ConversacionDetallePage() {
                 {hayAlgoPorHacer && (
                   <>
                     <span className="absolute -top-1 -right-1 size-3 rounded-full bg-status-danger ring-2 ring-card" aria-hidden />
-                    <span className="sr-only">(falta definir la agencia)</span>
+                    <span className="sr-only">{faltaAgencia ? "(falta definir la agencia)" : "(venta con varios pedidos por crear)"}</span>
                   </>
                 )}
               </Button>

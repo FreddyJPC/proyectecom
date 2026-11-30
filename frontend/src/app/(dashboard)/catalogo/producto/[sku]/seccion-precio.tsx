@@ -79,12 +79,12 @@ export function SeccionPrecio({
           </p>
           <h3>De dónde salen los números</h3>
           <p>
-            Lo que te queda por unidad es el precio menos el costo del producto, el envío estimado y tus otros costos. Los precios recomendados salen de tus ajustes de
+            Lo que te queda por unidad es el precio menos el costo del producto, lo que cuesta despachar el pedido (envío, logística e IVA) y tus otros costos. Los precios recomendados salen de tus ajustes de
             precios.
           </p>
           {data && (
             <p>
-              Ahora mismo se calcula con envío {formatMoney(data.envioEstimado)}, margen mínimo {formatPct(data.margenMinimoPct)} y objetivo {formatPct(data.margenObjetivoPct)}
+              Ahora mismo se calcula con un despacho de {formatMoney(data.envioEstimado)} por pedido, margen mínimo {formatPct(data.margenMinimoPct)} y objetivo {formatPct(data.margenObjetivoPct)}
               {Number(data.otrosCostosFijos) > 0 && <>, otros costos {formatMoney(data.otrosCostosFijos)} por unidad</>}
               {Number(data.otrosCostosPct) > 0 && <> y {formatPct(data.otrosCostosPct)} del precio</>}.
             </p>
