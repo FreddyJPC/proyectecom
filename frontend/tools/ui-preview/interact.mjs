@@ -26,7 +26,7 @@ const shot = async (page, name) => { await hide(page); await page.waitForTimeout
   await page.keyboard.press("Escape");
 
   await page.goto(BASE + "/conversaciones/301", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Ver datos del cliente" }).click();
+  await page.getByRole("button", { name: /^Ver detalle/ }).click();
   await shot(page, "m-panel-datos");
   await page.keyboard.press("Escape");
 

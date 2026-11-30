@@ -266,14 +266,14 @@ for (const theme of ["light", "dark"]) {
         await page.keyboard.press("Escape");
         await page.waitForTimeout(300);
       }
-      // Entrega en agencia: el aviso «Falta definir la agencia» y el cuadro «Datos de envío» (en el celular, dentro de «Datos del cliente»).
+      // Entrega en agencia: el aviso «Falta definir la agencia» y el cuadro «Datos de envío» (dentro de «Ver detalle»).
       if (r === "/conversaciones/294") {
-        if (vn === "movil") {
-          await page.getByRole("button", { name: "Ver datos del cliente" }).click();
-          await page.getByRole("dialog").waitFor();
-          await page.waitForTimeout(300);
-        }
-        await page.locator("button:visible", { hasText: "Definir la agencia" }).first().click();
+        // Entrada 0.0.182: el detalle se abre en un panel lateral en todos los tamaños.
+        await page.getByRole("button", { name: /^Ver detalle/ }).click();
+        await page.getByRole("dialog").waitFor();
+        await page.waitForTimeout(300);
+        await auditar(r + " [detalle del cliente]");
+        await page.getByRole("dialog").getByRole("button", { name: "Definir la agencia" }).click();
         await page.getByRole("dialog", { name: "Datos de envío" }).waitFor();
         await page.waitForTimeout(300);
         await auditar(r + " [datos de envío]");
@@ -289,22 +289,22 @@ for (const theme of ["light", "dark"]) {
         await page.waitForTimeout(200);
         await auditar(r + " [pedido hecho en Rocketfy, número a mano]");
         await page.keyboard.press("Escape");
-        if (vn === "movil") await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
         await page.waitForTimeout(300);
       }
       // Entrada 0.0.181: «Unir otro pedido de esta venta» (Rocketfy separó la venta en varios pedidos).
       if (r === "/conversaciones/296") {
-        if (vn === "movil") {
-          await page.getByRole("button", { name: "Ver datos del cliente" }).click();
-          await page.getByRole("dialog").waitFor();
-          await page.waitForTimeout(300);
-        }
+        // Entrada 0.0.182: el detalle se abre en un panel lateral en todos los tamaños.
+        await page.getByRole("button", { name: /^Ver detalle/ }).click();
+        await page.getByRole("dialog").waitFor();
+        await page.waitForTimeout(300);
+        await auditar(r + " [detalle del cliente]");
         await page.locator("button:visible", { hasText: "Unir otro pedido de esta venta" }).first().click();
         await page.getByRole("dialog", { name: "Unir otro pedido de esta venta" }).waitFor();
         await page.waitForTimeout(500);
         await auditar(r + " [unir otro pedido]");
         await page.keyboard.press("Escape");
-        if (vn === "movil") await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
         await page.waitForTimeout(300);
       }
       // Aprendizaje: revisar un caso.

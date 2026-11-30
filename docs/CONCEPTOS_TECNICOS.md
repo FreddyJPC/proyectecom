@@ -1891,3 +1891,12 @@ Por eso el botón solo aparece en los estados Nuevo, Confirmado, Pendiente de co
 llena; es lo único que se puede enviar fuera de las 24 h. Cuando llega el estado 23 «Recogida en Agencia», el sistema llena
 `pedido_en_agencia` con nombre, agencia, guía y enlace. Para que no se repita, primero **reserva** el aviso en la fila del pedido
 (una actualización que solo gana el primero) y después envía; si Meta falla, queda anotado y el dueño se entera por Telegram.
+
+
+## 65. Por qué una página «se estira» sola: elementos con posición absoluta (entrada 0.0.182)
+
+Algunos elementos se dibujan «flotando» (posición absoluta): por ejemplo los textos que solo leen los lectores de pantalla
+(`sr-only`), los puntos de aviso o las barras de color. Ese elemento se ubica respecto al primer contenedor que tenga posición
+propia (`relative`); si no hay ninguno, respecto a la página entera. Si está dentro de un panel con desplazamiento que NO es
+`relative`, el panel no lo recorta: se sale y la página crece (eso pasaba en Conversaciones al abrir un chat). La regla: todo
+contenedor con desplazamiento propio (`overflow-y-auto`) lleva `relative`, y la bandeja completa `overflow-hidden`.

@@ -319,8 +319,10 @@ posible y rotarlos.
 - **«Enviar un archivo» (entrada 0.0.177) — DESPLEGADO 2026-11-23 (PR #57; Railway `7887e46e`, Vercel `dpl_GuspBfVW…`; reversa: Railway `f7a173ea`, Vercel `dpl_FBKXsDEp…`):** desde la conversación, fotos, PDF, Word, Excel, PowerPoint y videos MP4 (tipo por contenido, límites de WhatsApp; se suben y se envían por id). Ruta `POST /conversaciones/<id>/archivo`.
 - **Victoria tras la primera prueba (entrada 0.0.179) — DESPLEGADO 2026-11-29 (PR #58; migración **040** aplicada antes del código: 40 migraciones; Railway `0b1b6d63`, Vercel `dpl_5c5STXmp…`; reversa: Railway `7887e46e`, Vercel `dpl_GuspBfVW…`, las columnas nuevas no estorban al código viejo):** modo de entrega «Solo agencia», mensaje fijo de datos (cédula, celular, correo opcional), precio por transferencia al presentar, «ciudad», sección «Sobre AzoShop» y seguimiento arreglado. **No probado con la IA real** (pendiente #92). Análisis de la prueba: `docs/ANALISIS_PRUEBA_SET3EN1_2026-11-21.md`.
 - **Nunca negar un producto y precio «del anuncio» (entrada 0.0.180) — DESPLEGADO 2026-11-30 (PR #59, sin migración; Railway `7752b431`, Vercel `dpl_paKv4fS9…`; reversa: Railway `0b1b6d63`, Vercel `dpl_5c5STXmp…`):** si el cliente pide un producto que no está publicado, Victoria no dice «no lo tenemos»: pasa al asesor (`otros_productos`); un precio que «decía el anuncio» se aclara una vez y, si insiste, pasa al asesor (`fuera_de_reglas`). **No probado con la IA real.**
-- **Aviso «ya está en la agencia», recorrido del paquete y una venta con varios pedidos (entrada 0.0.181) — en preparación:** migración **041**,
-  plantilla `pedido_en_agencia` creada en Meta el 2026-11-30 (en revisión), 87 parámetros. Falta unir los dos pedidos de Ivan desde el panel.
+- **Aviso «ya está en la agencia», recorrido del paquete y una venta con varios pedidos (entrada 0.0.181) — DESPLEGADO 2026-11-30 (PR #60;
+  migración **041** aplicada antes del código: 41 migraciones; Railway `aec0d637`, Vercel `dpl_5na1VWcR…`; reversa: Railway `7752b431`, Vercel
+  `dpl_paKv4fS9…`, las columnas nuevas no estorban al código viejo):** plantilla `pedido_en_agencia` creada en Meta el 2026-11-30 (en revisión),
+  87 parámetros. Falta unir los dos pedidos de Ivan desde el panel.
 - Código listo para desplegar: firma del webhook de WhatsApp, jobs bajo
   gunicorn (`ENABLE_SCHEDULER`), `gunicorn.conf.py`, `/health`.
 - **Pendiente:** crear el servicio en Railway y cargar variables, desplegar el
