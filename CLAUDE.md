@@ -323,6 +323,8 @@ posible y rotarlos.
   migración **041** aplicada antes del código: 41 migraciones; Railway `aec0d637`, Vercel `dpl_5na1VWcR…`; reversa: Railway `7752b431`, Vercel
   `dpl_paKv4fS9…`, las columnas nuevas no estorban al código viejo):** plantilla `pedido_en_agencia` creada en Meta el 2026-11-30 (en revisión),
   87 parámetros. Falta unir los dos pedidos de Ivan desde el panel.
+- **Conversaciones: arreglo del desplazamiento y «Ver detalle» en panel lateral (entrada 0.0.182) — DESPLEGADO 2026-11-30 (PR #61, solo frontend;
+  Vercel `dpl_GL3aRdtX…`; reversa: Vercel `dpl_5na1VWcR…`).** Todo contenedor con desplazamiento propio lleva `relative` (CONCEPTOS §65).
 - Código listo para desplegar: firma del webhook de WhatsApp, jobs bajo
   gunicorn (`ENABLE_SCHEDULER`), `gunicorn.conf.py`, `/health`.
 - **Pendiente:** crear el servicio en Railway y cargar variables, desplegar el
