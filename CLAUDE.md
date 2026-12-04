@@ -338,6 +338,10 @@ posible y rotarlos.
 - **Costo logístico por partes (entrada 0.0.183) — DESPLEGADO 2026-11-30 (PR #62; migración **042** aplicada antes del código: 42 migraciones;
   Railway `c3278af4`, Vercel `dpl_EfNygkNc…`; reversa: Railway `aec0d637`, Vercel `dpl_GL3aRdtX…`):** envío $7,50 + logística $1,74 + IVA 15 % =
   $10,63 por pedido; bodega por producto; costo real por pedido. **No probado con pedidos reales.**
+- **Agencia primero, combo siempre, alerta sin gasto, vínculo automático de anuncios y bodega solo anotada (entrada 0.0.187) — DESPLEGADO
+  2026-12-04 (PR #63, sin migración; 89 parámetros; Railway `0085e541`, Vercel `dpl_61sPDLEe…`; reversa: Railway `c3278af4`, Vercel
+  `dpl_EfNygkNc…`).** La alerta y el vínculo automático necesitan encender `meta_anuncios` con los permisos `ads_read` (F0b). **No probado con
+  la IA real.**
 - Código listo para desplegar: firma del webhook de WhatsApp, jobs bajo
   gunicorn (`ENABLE_SCHEDULER`), `gunicorn.conf.py`, `/health`.
 - **Pendiente:** crear el servicio en Railway y cargar variables, desplegar el
