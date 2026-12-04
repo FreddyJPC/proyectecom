@@ -649,7 +649,7 @@ function costoLogisticoDe(f) {
 function costoLogisticoPedido() {
   return dinero(Math.round(((cents(ajustes.envioEstimado) + cents(ajustes.logisticaPorPedido)) * (10000 + cents(ajustes.ivaLogisticaPct))) / 10000));
 }
-const bodegaDe = (f) => f.bodega || (esPropio(f) ? "propio" : /^(\d+)-/.exec(f.sku)?.[1] ?? "rocketfy");
+const bodegaDe = (f) => f.bodega || (esPropio(f) ? "propio" : "rocketfy");
 const resumenBot = (f) => ({
   pedidos30d: PEDIDOS_30D[f.sku] ?? 0, margenEnRiesgo: margenEnRiesgo(f), sku: f.sku, nombre: f.nombre, estado: f.estado, precio: f.precio, costoRocketfy: f.costoRocketfy, stockUltimo: f.stockUltimo,
   maxUnidadesPorPedido: f.maxUnidadesPorPedido, imagenUrl: f.imagenes[0]?.url ?? f.imagenUrl, publicadoEn: f.publicadoEn, actualizadoEn: f.actualizadoEn,

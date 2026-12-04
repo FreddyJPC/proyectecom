@@ -99,10 +99,33 @@ class TestElegirTipoEntrega:
         assert leads.leads[1]["tipo_entrega"] == "agencia" and leads.leads[1]["agencia_indicada"] == "una por el centro"
         assert "No nombres" in respuesta and "mostrar_resumen_para_confirmar" in respuesta
 
-    def test_domicilio_pide_direccion_y_referencia(self, con_parametros):
+    def test_domicilio_sin_datos_pedidos_manda_el_mensaje_de_domicilio(self, con_parametros):
         leads = LeadsConEntrega({1: dict(LEAD_COMPLETO_CONTRAENTREGA, direccion=None)})
         respuesta = _usar(_herramientas(leads), "elegir_tipo_entrega", tipo="domicilio")
-        assert leads.leads[1]["tipo_entrega"] == "domicilio" and "referencia" in respuesta
+        assert leads.leads[1]["tipo_entrega"] == "domicilio" and "no hay problema" in respuesta
+        assert "TAL CUAL" in respuesta and "✅ Dirección exacta de su casa:" in respuesta and "✅ Referencia de su casa:" in respuesta
+
+    def test_domicilio_despues_del_mensaje_de_agencia_pide_solo_lo_que_falta(self, con_parametros):
+        lead = dict(LEAD_COMPLETO_CONTRAENTREGA, direccion=None, datos_solicitados_en="antes")
+        leads = LeadsConEntrega({1: lead})
+        respuesta = _usar(_herramientas(leads), "elegir_tipo_entrega", tipo="domicilio")
+        assert "no lo repitas" in respuesta and "TAL CUAL" not in respuesta
+        assert "la dirección exacta de su casa" in respuesta and "una referencia de su casa" in respuesta
+        assert "la dirección," not in respuesta  # no se pide dos veces
+
+    def test_domicilio_antes_de_que_quiera_comprar_solo_se_anota(self, con_parametros):
+        leads = LeadsConEntrega({1: {"canton": "Quito"}})
+        respuesta = _usar(_herramientas(leads), "elegir_tipo_entrega", tipo="domicilio")
+        assert leads.leads[1]["tipo_entrega"] == "domicilio" and "pedir_datos_pedido" in respuesta and "TAL CUAL" not in respuesta
+
+    def test_en_agencia_primero_el_domicilio_se_acepta_sin_pasar_al_asesor(self, con_parametros):
+        # Decisión de Freddy (2026-12-04, entrada 0.0.187): primero la agencia; si prefiere su casa, «está bien, no hay problema».
+        con_parametros["entrega.modo"] = "agencia_primero"
+        conversaciones = FakeConversacionRepository()
+        leads = LeadsConEntrega({1: dict(LEAD_COMPLETO_CONTRAENTREGA, direccion=None)})
+        respuesta = _usar(_herramientas(leads, conversaciones=conversaciones), "elegir_tipo_entrega", tipo="domicilio")
+        assert leads.leads[1]["tipo_entrega"] == "domicilio" and "pide_domicilio" not in respuesta
+        assert conversaciones.estados.get(1) != "escalada"
 
     def test_en_solo_agencia_el_domicilio_no_se_anota_y_si_insiste_pasa_al_asesor(self, con_parametros):
         # Decisión de Freddy (2026-11-29): un solo camino; quien insiste en su casa lo decide el dueño (y queda medido).

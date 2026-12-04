@@ -115,7 +115,7 @@ export type ProductoBotDetalle = {
   costoFleteEstimado: string | null;
   /** Logística propia de ESTE producto (sin caja, otro costo de preparación); vacío = la general. */
   logisticaPorPedido: string | null;
-  /** Bodega de Rocketfy anotada a mano; vacío = se deduce del inicio del SKU. */
+  /** Bodega de Rocketfy anotada a mano; vacío = la misma bodega que los demás (no se deduce del SKU desde la entrada 0.0.187). */
   bodega: string | null;
   /** La bodega con la que se cuenta (anotada o deducida). */
   bodegaEfectiva: string;

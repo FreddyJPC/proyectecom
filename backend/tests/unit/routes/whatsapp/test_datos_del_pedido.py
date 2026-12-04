@@ -16,6 +16,7 @@ import responses
 
 from src.catalogs.ecuador_locations import get_catalog
 from src.config.parametros import parametros
+from src.routes.whatsapp.confirmacion import datos_que_faltan
 from src.routes.whatsapp.conversation_service import VictoriaConversationService
 from src.routes.whatsapp.datos_cliente import revisar_cedula, revisar_celular, revisar_correo
 from tests.unit.routes.whatsapp.test_entrega_agencia import LeadsConEntrega, _herramientas, _usar
@@ -91,6 +92,26 @@ class TestSoloAgencia:
         assert "a qué agencia de Servientrega" in respuesta and "No le preguntes por su domicilio" in respuesta
         assert parametros.valor("entrega.texto_preguntar_agencia") in respuesta
 
+    def test_agencia_primero_pregunta_la_agencia_y_acepta_la_casa(self, modo):
+        # Entrada 0.0.187: el modo de fábrica. Pregunta la agencia, pero si el cliente prefiere su casa se acepta.
+        modo["entrega.modo"] = "agencia_primero"
+        leads = LeadsConEntrega({1: {"producto_sku": "DEMO-1"}})
+        respuesta = _usar(_con_catalogo_real(leads), "guardar_datos_cliente", ciudad="Guayaquil")
+        assert "a qué agencia de Servientrega" in respuesta and "No le preguntes por su domicilio" not in respuesta
+        assert "no hay problema" in respuesta and "tipo domicilio" in respuesta
+
+    def test_agencia_primero_no_pide_la_direccion_mientras_no_elija(self, modo):
+        modo["entrega.modo"] = "agencia_primero"
+        assert "la dirección" not in datos_que_faltan({"canton": "Quito"}, None, "agencia_primero")
+        texto = VictoriaConversationService._formatear_contexto_lead({"canton": "Quito"}, {"envio_incluido": True})
+        assert "Ofrece primero el retiro en una agencia" in texto and "Dirección" not in texto
+        assert "no hay problema" in texto
+
+    def test_el_modo_de_fabrica_es_agencia_primero(self):
+        from src.config.parametros.catalogo import CATALOGO
+
+        assert next(p for p in CATALOGO if p.clave == "entrega.modo").defecto == "agencia_primero"
+
     def test_en_solo_domicilio_no_se_habla_de_agencias(self, modo):
         modo["entrega.modo"] = "solo_domicilio"
         leads = LeadsConEntrega({1: {"producto_sku": "DEMO-1"}})
@@ -121,7 +142,9 @@ class TestPedirDatosEnUnSoloMensaje:
     def test_a_domicilio_usa_su_propio_mensaje(self, modo):
         modo["entrega.modo"] = "solo_domicilio"
         leads = LeadsConEntrega({1: {"producto_sku": "DEMO-1"}})
-        assert "Dirección y una referencia" in _usar(_herramientas(leads), "pedir_datos_pedido")
+        texto = _usar(_herramientas(leads), "pedir_datos_pedido")
+        # Entrada 0.0.187: el texto de Freddy, con la dirección y la referencia de la casa por separado.
+        assert "✅ Dirección exacta de su casa:" in texto and "✅ Referencia de su casa:" in texto
 
     def test_el_mensaje_es_un_parametro_que_edita_el_dueno(self, modo):
         modo["entrega.texto_pedir_datos_agencia"] = "Mis datos, por favor: nombre y cédula."

@@ -993,18 +993,19 @@ CATALOGO: Tuple[Parametro, ...] = (
         grupo="entrega",
         nombre="Cómo se entregan los pedidos",
         para_que_sirve=(
-            "Qué formas de entrega ofrece Victoria en los productos que van por Rocketfy (Servientrega). «Solo agencia»: cuando "
-            "sabe la ciudad, pregunta a qué agencia de Servientrega se lo enviamos; si el cliente insiste en su casa u otra forma "
-            "de envío, te pasa la conversación (queda en «Aprendizaje» como «Pidió envío a domicilio», para medir). En los dos "
-            "modos con agencia, tú confirmas la agencia exacta en «Datos de envío» y armas el pedido. Victoria nunca elige ni "
-            "nombra una agencia."
+            "Qué formas de entrega ofrece Victoria en los productos que van por Rocketfy (Servientrega). «Agencia primero»: "
+            "cuando sabe la ciudad, pregunta a qué agencia de Servientrega se lo enviamos; si el cliente prefiere recibirlo en su "
+            "casa, Victoria lo acepta sin problema y le pide los datos para el domicilio. «Solo agencia»: si insiste en su casa, "
+            "te pasa la conversación (queda en «Aprendizaje» como «Pidió envío a domicilio»). En los modos con agencia, tú "
+            "confirmas la agencia exacta en «Datos de envío» y armas el pedido. Victoria nunca elige ni nombra una agencia."
         ),
         tipo=TIPO_OPCION,
-        # Decisión de Freddy del 2026-11-29 (entrada 0.0.179), tras la primera prueba con anuncios: un solo camino, el que mejor
-        # se controla; si muchos clientes piden domicilio, se pasa a «Agencia recomendada».
-        defecto="solo_agencia",
+        # Decisión de Freddy del 2026-12-04 (entrada 0.0.187), tras la campaña completa: «Solo agencia» frenó al único comprador
+        # decidido del último día. Se ofrece primero la agencia y, si el cliente prefiere su casa, se acepta sin pasar al asesor.
+        defecto="agencia_primero",
         opciones=(
-            Opcion("solo_agencia", "Solo agencia (recomendado)", "Retiro en una agencia de Servientrega; domicilio, solo contigo."),
+            Opcion("agencia_primero", "Agencia primero (recomendado)", "Ofrece la agencia; si prefiere su casa, se acepta."),
+            Opcion("solo_agencia", "Solo agencia", "Retiro en una agencia de Servientrega; domicilio, solo contigo."),
             Opcion("agencia_recomendada", "Agencia recomendada", "Ofrece las dos y recomienda la agencia una vez."),
             Opcion("solo_domicilio", "Solo domicilio", "Todo va a la casa del cliente; agencia solo si él la pide."),
         ),
@@ -1014,7 +1015,7 @@ CATALOGO: Tuple[Parametro, ...] = (
     Parametro(
         clave="entrega.texto_preguntar_agencia",
         grupo="entrega",
-        nombre="Idea para preguntar la agencia (modo «Solo agencia»)",
+        nombre="Idea para preguntar la agencia (modos «Agencia primero» y «Solo agencia»)",
         para_que_sirve=(
             "Lo que Victoria transmite cuando ya sabe la ciudad del cliente. Es una guía: ella lo dice con sus palabras, en el "
             "momento natural de la conversación."
@@ -1053,7 +1054,7 @@ CATALOGO: Tuple[Parametro, ...] = (
         grupo="entrega",
         nombre="Mensaje para pedir los datos del pedido (a domicilio)",
         para_que_sirve=(
-            "El mismo mensaje fijo para el modo «Solo domicilio» (o cuando el cliente ya eligió recibir en su casa). Victoria lo "
+            "El mismo mensaje fijo para el modo «Solo domicilio» o cuando el cliente prefiere recibir en su casa. Victoria lo "
             "manda tal cual y después solo pide lo que falte."
         ),
         tipo=TIPO_TEXTO,
@@ -1062,7 +1063,8 @@ CATALOGO: Tuple[Parametro, ...] = (
             "✅ Nombres completos:\n"
             "✅ Cédula:\n"
             "✅ Ciudad:\n"
-            "✅ Dirección y una referencia (frente a qué está, color de la casa):\n"
+            "✅ Dirección exacta de su casa:\n"
+            "✅ Referencia de su casa:\n"
             "✅ Celular de contacto:\n"
             "✅ Correo (opcional):"
         ),
@@ -1232,12 +1234,13 @@ CATALOGO: Tuple[Parametro, ...] = (
         grupo="precios",
         nombre="Victoria ofrece el precio por cantidad",
         para_que_sirve=(
-            "Si un producto tiene precio por cantidad («2 por $45»), encendido Victoria lo menciona una vez, cuando el cliente ya eligió el "
-            "producto. Apagado (lo normal desde la entrada 0.0.167), solo lo dice si el cliente pregunta por llevar más de uno o por "
-            "descuentos: soltarlo de entrada satura al cliente."
+            "Si un producto tiene precio por cantidad («2 por $55»), encendido (lo normal desde la entrada 0.0.187) Victoria lo "
+            "ofrece una vez al presentar el producto, junto al precio. Apagado, solo lo dice si el cliente pregunta por llevar más "
+            "de uno o por descuentos."
         ),
         tipo=TIPO_BOOLEANO,
-        defecto=False,
+        # Decisión de Freddy del 2026-12-04 (entrada 0.0.187): «siempre que el combo esté disponible debería ofrecerlo».
+        defecto=True,
         aplica=APLICA_SIGUIENTE_MENSAJE,
     ),
     Parametro(
@@ -1319,6 +1322,37 @@ CATALOGO: Tuple[Parametro, ...] = (
             "Te avisa (una vez al día por cada caso) si un anuncio activo vende un producto agotado o pausado, una oferta que ya terminó, "
             "un producto con poco stock, si no tiene oferta ni producto vinculado o si Meta lo rechazó. Las alertas de gasto se activan "
             "poniendo sus límites. Solo avisan."
+        ),
+        tipo=TIPO_BOOLEANO,
+        defecto=True,
+        aplica=APLICA_PROXIMA_CORRIDA,
+    ),
+    Parametro(
+        clave="meta.alerta_sin_gasto",
+        grupo="meta",
+        nombre="Avisarme si los anuncios dejan de gastar",
+        para_que_sirve=(
+            "Te avisa por Telegram si tienes anuncios activos pero Meta no gastó nada ayer, o nada hoy desde la hora que pongas aquí "
+            "(cuando ayer sí gastó). Suele ser el límite de gasto de la cuenta, un pago rechazado o un anuncio que no arranca. "
+            "0 = solo revisa el día de ayer."
+        ),
+        tipo=TIPO_ENTERO,
+        # Entrada 0.0.187: el 25 de noviembre la cuenta llegó a su límite de gasto y los anuncios estuvieron 5 días detenidos sin
+        # que nadie se enterara.
+        defecto=14,
+        minimo=0,
+        maximo=23,
+        unidad="hora del día",
+        aplica=APLICA_PROXIMA_CORRIDA,
+    ),
+    Parametro(
+        clave="meta.vincular_anuncios_nuevos",
+        grupo="meta",
+        nombre="Vincular solos los anuncios nuevos",
+        para_que_sirve=(
+            "Cuando aparece un anuncio nuevo sin producto, lo vincula al mismo producto u oferta que los demás anuncios de su "
+            "conjunto (o, si el conjunto es nuevo, de su campaña), siempre que todos apunten a lo mismo. Si hay duda, no lo vincula "
+            "y te avisa. Te cuenta por Telegram lo que vinculó."
         ),
         tipo=TIPO_BOOLEANO,
         defecto=True,

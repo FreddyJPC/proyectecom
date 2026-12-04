@@ -81,14 +81,21 @@ Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
   (`ventas.entregada_en`) cuando todos sus pedidos lo están. «Rechazar» solo antes de «Preparado» (estados 1, 2, 11, 12, 14).
 - **Costo logístico (entrada 0.0.183):** el costo de despachar un pedido de Rocketfy = (envío + logística) × (1 + IVA), de los
   Ajustes y corregible por producto (`routes/ventas/origen.py::costo_logistico`). Cada **bodega** es un pedido aparte y paga su
-  despacho; Victoria **no cierra** una venta con productos de bodegas distintas (pasa al asesor). Al cliente nunca se le cobra extra.
+  despacho; Victoria **no cierra** una venta con productos de bodegas distintas (pasa al asesor). **La bodega NO se deduce del SKU**
+  (entrada 0.0.187): solo cuenta como distinta la que el dueño anota en la ficha. Al cliente nunca se le cobra extra.
 - **Victoria (ADR-018):** es parte del equipo; nunca dice que es un bot ni «le paso con un humano»: dice «un asesor» (si el cliente pregunta en
   serio si es una persona o un sistema, no lo niega). Solo habla del negocio. Toda salida a un asesor va por `pasar_a_asesor` (con `tipo` y
   `motivo`) y queda en `victoria_aprendizaje`; anotar nunca frena una venta. Victoria **nunca nombra ni confirma una agencia de Servientrega**:
-  la define el dueño en «Datos de envío». **Entrega (entrada 0.0.179):** el modo lo decide el parámetro `entrega.modo` (de fábrica «Solo
-  agencia»: Victoria pregunta a qué agencia y, si insisten en domicilio, pasa al asesor con tipo `pide_domicilio`); los datos del pedido se piden
-  con el mensaje FIJO de Parámetros (`pedir_datos_pedido`), la cédula y el celular son obligatorios y el correo opcional; al cliente se le dice
+  la define el dueño en «Datos de envío». **Entrega (entradas 0.0.179 y 0.0.187):** el modo lo decide el parámetro `entrega.modo` (de fábrica «Agencia
+  primero»: Victoria pregunta a qué agencia y, si el cliente prefiere su casa, lo acepta sin pasar al asesor y le pide los datos de domicilio; solo
+  en «Solo agencia» pasa al asesor con tipo `pide_domicilio`); los datos del pedido se piden con el mensaje FIJO de Parámetros (uno para agencia y
+  otro para domicilio, `pedir_datos_pedido`; nunca se repite), la cédula y el celular son obligatorios y el correo opcional; al cliente se le dice
   «ciudad», nunca «cantón».
+
+- **Combo y anuncios (entrada 0.0.187):** si un producto tiene precio por cantidad («2 por $55»), Victoria lo ofrece una vez al
+  presentarlo (parámetro `precios.mencionar_por_cantidad`, encendido de fábrica). El trabajo `meta_anuncios` vincula solo un anuncio nuevo al
+  producto de su conjunto o campaña (nunca pisa un vínculo existente; ante la duda no vincula) y avisa si los anuncios activos dejan de gastar
+  (R10). Las dos cosas solo funcionan con la lectura de anuncios encendida (permisos `ads_read`, F0b).
 
 - **Inmuebles (ADR-019):** las conversaciones de propiedades las atiende un asistente APARTE de Victoria
   (`routes/inmuebles/`): informa y anota visitas, nunca vende, negocia ni confirma una visita (la confirma el dueño en la
@@ -134,7 +141,7 @@ PostgreSQL 16 (`/usr/lib/postgresql/16/bin`):
    `WHATSAPP_WEBHOOK_VERIFY_TOKEN=token-secreto-de-prueba`, y
    `SUPABASE_DB_URL=postgresql://postgres@localhost:5433/postgres`.
 4. `python tools/apply_migrations.py` y luego `python -m pytest -q`
-   desde `backend/`. Estado actual: **2904 tests pasando**.
+   desde `backend/`. Estado actual: **2929 tests pasando**.
 
 **Interfaz (frontend)** — sistema de diseño definido en ADR-009
 - Colores y estados **solo con tokens** de `src/app/globals.css` (`bg-primary`,

@@ -185,11 +185,11 @@ export function SeccionEnvio({ detalle, sinCambiosPendientes, onCambio }: { deta
               id="bodegaProducto"
               label="Bodega de Rocketfy"
               error={intento ? errorBodega : undefined}
-              ayuda={detalle.bodegaEfectiva === "rocketfy" ? "Vacío = la bodega general de Rocketfy." : detalle.bodegaEfectiva === "propio" ? "Vacío = producto propio, sin bodega de Rocketfy." : `Vacío = se deduce del código: ${detalle.bodegaEfectiva}.`}
+              ayuda={detalle.bodegaEfectiva === "propio" ? "Vacío = producto propio, sin bodega de Rocketfy." : "Vacío = la misma bodega que los demás productos."}
               info={
                 <InfoButton titulo="Bodega de Rocketfy">
                   <p>Rocketfy separa en dos pedidos los productos que salen de bodegas distintas, y cada pedido paga su propio envío y su logística.</p>
-                  <p>La app deduce la bodega del inicio del código del producto (por ejemplo, «2067-…»). Escríbela aquí solo si la deducción está mal.</p>
+                  <p>La app no adivina la bodega: si la dejas vacía, cuenta este producto en la misma bodega que los demás. Escríbela solo cuando sepas que sale de otra (por ejemplo, el nombre del proveedor).</p>
                   <p>Si un cliente pide productos de dos bodegas, Victoria no crea el pedido: lo pasa a un asesor para que lo registres tú.</p>
                 </InfoButton>
               }

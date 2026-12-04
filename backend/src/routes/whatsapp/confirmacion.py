@@ -22,14 +22,18 @@ _ETIQUETAS_QUE_FALTAN = (
     ("telefono", "el teléfono"),
 )
 
+# Modos de `entrega.modo` en los que primero se pregunta la agencia: mientras el cliente no elija su casa, la dirección de la
+# casa no se pide (la de la agencia la escribe el asesor). «Agencia primero» es el de fábrica desde la entrada 0.0.187.
+MODOS_AGENCIA_PRIMERO = ("agencia_primero", "solo_agencia")
+
 _PAGO = {"contraentrega": "Contra entrega (paga al recibir)", "transferencia": "Transferencia"}
 
 
 def datos_que_faltan(lead: Dict[str, Any], producto: Optional[Dict[str, Any]], modo_entrega: Optional[str] = None) -> List[str]:
-    """Lo que todavía hay que pedirle al cliente antes de poder mostrarle el resumen. Con el modo «Solo agencia»
-    (`entrega.modo`, entrada 0.0.179) la dirección de la casa no se pide aunque todavía no haya elegido la agencia."""
+    """Lo que todavía hay que pedirle al cliente antes de poder mostrarle el resumen. Con los modos que preguntan primero la
+    agencia (`entrega.modo`, entradas 0.0.179 y 0.0.187) la dirección de la casa no se pide aunque todavía no haya elegido."""
     agencia = lead.get("tipo_entrega") == "agencia" or (
-        modo_entrega == "solo_agencia" and not lead.get("tipo_entrega") and not es_de_cierre_manual(producto)
+        modo_entrega in MODOS_AGENCIA_PRIMERO and not lead.get("tipo_entrega") and not es_de_cierre_manual(producto)
     )
     # Con retiro en agencia la dirección la escribe el asesor (la de la agencia): no se le pide al cliente.
     faltan = [texto for campo, texto in _ETIQUETAS_QUE_FALTAN if not lead.get(campo) and not (agencia and campo == "direccion")]
