@@ -104,15 +104,13 @@ def bodega_de(producto: Dict[str, Any]) -> str:
 
     - La que anotó el dueño en la ficha, si la anotó.
     - Un producto propio: «propio» (sale de tu casa).
-    - Un producto de Rocketfy: el inicio de su SKU antes del guion (`2067-BOWL-…` → «2067»), que en el catálogo coincide con el
-      proveedor dentro de Rocketfy (deducción del 2026-11-30, pendiente confirmarla con Rocketfy, #96).
-    - Si el SKU no tiene ese formato, «rocketfy»: no se sabe, se asume la misma. Si en realidad fueran de bodegas distintas,
-      Rocketfy rechaza el pedido al crearlo y ese fallo ya pasa la conversación al dueño (no se pierde nada)."""
+    - Un producto de Rocketfy sin bodega anotada: «rocketfy» (se asume la misma bodega). Hasta la entrada 0.0.186 se deducía del
+      inicio del SKU (`2067-…` → «2067»), pero no hay un indicador seguro (decisión de Freddy del 2026-12-04, entrada 0.0.187):
+      solo cuenta como bodega distinta la que el dueño anota. Si en realidad fueran de bodegas distintas, Rocketfy divide el
+      pedido y el segundo se une a la venta con «Unir otro pedido de esta venta» (entrada 0.0.181)."""
     anotada = (producto.get("bodega") or "").strip()
     if anotada:
         return anotada
     if es_de_cierre_manual(producto):
         return "propio"
-    sku = str(producto.get("sku") or "").strip()
-    prefijo = sku.split("-", 1)[0] if "-" in sku else ""
-    return prefijo if prefijo.isdigit() else "rocketfy"
+    return "rocketfy"

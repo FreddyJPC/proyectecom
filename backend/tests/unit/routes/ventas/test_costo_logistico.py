@@ -45,8 +45,9 @@ class TestCostoPorPedido:
 
 
 class TestBodegas:
-    def test_el_inicio_del_sku_es_la_bodega(self):
-        assert bodega_de(SET) == "2067" and bodega_de(TABLAS) == "3430"
+    def test_el_inicio_del_sku_ya_no_se_usa(self):
+        # Entrada 0.0.187 (decisión de Freddy): no hay un indicador seguro; sin bodega anotada, todo es la misma bodega.
+        assert bodega_de(SET) == "rocketfy" and bodega_de(TABLAS) == "rocketfy"
 
     def test_la_bodega_anotada_por_el_dueno_manda(self):
         assert bodega_de({**TABLAS, "bodega": "Bodega Quito"}) == "Bodega Quito"
@@ -57,8 +58,10 @@ class TestBodegas:
         assert bodega_de({"sku": "AUD-BT-001", "proveedor_cierre": "rocketfy"}) == "rocketfy"
 
     def test_bodegas_distintas_de_un_pedido(self):
-        productos = {p["sku"]: p for p in (SET, TABLAS)}
-        assert bodegas_de([SET["sku"], TABLAS["sku"], SET["sku"]], productos) == ["2067", "3430"]
+        tablas = {**TABLAS, "bodega": "Tablas"}
+        productos = {p["sku"]: p for p in (SET, tablas)}
+        assert bodegas_de([SET["sku"], TABLAS["sku"], SET["sku"]], productos) == ["rocketfy", "Tablas"]
+        assert bodegas_de([SET["sku"], TABLAS["sku"]], {p["sku"]: p for p in (SET, TABLAS)}) == ["rocketfy"]
 
 
 class TestPisoDeMargen:
@@ -71,7 +74,7 @@ class TestPisoDeMargen:
 
 
 class TestVentaDeIvan:
-    """El set (bodega 2067) y 3 tablas (bodega 3430): Rocketfy los separó en dos pedidos. La foto de la venta cuenta dos despachos."""
+    """El set y 3 tablas de otra bodega (anotada en la ficha): Rocketfy los separó en dos pedidos. La foto de la venta cuenta dos despachos."""
 
     def test_dos_bodegas_dos_despachos(self):
         lead = {"id": 32, "total": D("62.50"), "subtotal": D("62.50"), "cantidad": 4, "nombre_cliente": "Cliente"}
@@ -79,8 +82,9 @@ class TestVentaDeIvan:
             {"items": [{"sku": SET["sku"], "cantidad": 1, "precio_lista_unitario": "25.00"}]},
             {"items": [{"sku": TABLAS["sku"], "cantidad": 3, "precio_lista_unitario": "12.50"}]},
         ], "subtotal_lista": "62.50"}
+        tablas = {**TABLAS, "bodega": "3430"}  # desde la entrada 0.0.187 la bodega distinta se anota a mano
         venta, lineas = armar_venta_cotizada(
-            lead, cotizacion, {SET["sku"]: SET, TABLAS["sku"]: TABLAS}, SET, None, None, "despachada", AJUSTES
+            lead, cotizacion, {SET["sku"]: SET, TABLAS["sku"]: tablas}, SET, None, None, "despachada", AJUSTES
         )
         assert venta["costo_envio_negocio"] == D("21.26")  # 2 × 10,63 (lo real fue 10,69 + 9,64 = 20,33)
         assert venta["costo_productos"] == D("25.65")  # 5,85 + 3 × 6,60

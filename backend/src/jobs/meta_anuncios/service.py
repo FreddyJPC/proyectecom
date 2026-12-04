@@ -4,7 +4,9 @@ Trabajo de anuncios de Meta (ADR-017, plan v2.0 §6.2–6.4). Cada pasada (si «
   2. Evalúa las alertas (R1–R9) y avisa por Telegram las NUEVAS (una vez por regla, objeto y día).
   3. Solo si «Pausar solo un anuncio que vende algo que ya no hay» está encendido: pausa en Meta los anuncios de R1/R2 (hechos, no
      rendimiento), como mucho 10 por día, y nunca dos veces el mismo anuncio el mismo día. Nunca reactiva ni toca presupuestos.
-  4. Resumen diario por Telegram (si está encendido), una vez al día desde las 8 de la mañana.
+  4. Entrada 0.0.187: vincula solos los anuncios nuevos al producto de su conjunto o campaña, y avisa si los anuncios activos
+     dejaron de gastar (R10: límite de gasto, pago, entrega).
+  5. Resumen diario por Telegram (si está encendido), una vez al día desde las 8 de la mañana.
 Nunca lanza: una tarea de fondo no debe tumbar nada. Jamás escribe el token.
 """
 import logging
@@ -19,7 +21,7 @@ from src.integrations.meta import factory as meta_factory
 from src.integrations.telegram import get_telegram_notifier
 from src.routes.precios.repository import PreciosRepository, vigente
 
-from .reglas import Alerta, Umbrales, alerta_de_regateo, evaluar
+from .reglas import Alerta, Umbrales, alerta_de_regateo, alerta_sin_gasto, evaluar, vinculos_automaticos
 from .repository import MetaAnunciosRepository
 
 logger = logging.getLogger(__name__)
@@ -73,23 +75,41 @@ class MetaAnunciosService:
             logger.exception("Fallo inesperado leyendo los anuncios de Meta")
             return {"estado": "error"}
 
+        vinculados = self._vincular_nuevos()
         alertas: List[Alerta] = []
         try:
-            alertas = self.alertas(hoy)
+            alertas = self.alertas(hoy, ahora)
         except Exception:
             logger.exception("No se pudieron evaluar las alertas de anuncios")
         nuevas = []
         if parametros.valor("meta.alertas_activas"):
             nuevas = [a for a in alertas if self._repo.registrar_alerta(a.regla, a.objeto, a.mensaje, a.id_anuncio, hoy)]
         pausados = self._pausar_automatico(alertas, cliente, hoy) if parametros.valor("meta.pausa_automatica") else []
-        if nuevas or pausados:
-            lineas = [f"• {a.mensaje}" for a in nuevas] + [f"⏸️ {p}" for p in pausados]
+        if nuevas or pausados or vinculados:
+            lineas = [f"🔗 {v}" for v in vinculados] + [f"• {a.mensaje}" for a in nuevas] + [f"⏸️ {p}" for p in pausados]
             self._telegram.notificar_aviso("📣 Anuncios: revisa esto", "\n".join(lineas[:20]))
         self._resumen_diario(ahora, hoy)
-        return {"estado": "ok", "anuncios": leidos, "alertas": len(nuevas), "pausados": len(pausados)}
+        return {"estado": "ok", "anuncios": leidos, "alertas": len(nuevas), "pausados": len(pausados), "vinculados": len(vinculados)}
+
+    # ------------------------------------------------------------------ vínculos automáticos
+    def _vincular_nuevos(self) -> List[str]:
+        """Entrada 0.0.187 (reemplaza la regla manual #101): un anuncio nuevo hereda el producto de su conjunto o campaña."""
+        if not parametros.valor("meta.vincular_anuncios_nuevos"):
+            return []
+        salida = []
+        try:
+            for v in vinculos_automaticos(self._repo.anuncios_con_vinculo()):
+                if self._repo.vincular_si_no_tiene(v["id_anuncio"], v["producto_sku"], v["oferta_id"], v["nombre"]):
+                    destino = f"el producto {v['producto_sku']}" if v["producto_sku"] else f"la oferta {v['oferta_id']}"
+                    salida.append(
+                        f"Vinculé el anuncio nuevo «{v['nombre'] or v['id_anuncio']}» a {destino}, como los demás de su {v['por']}."
+                    )
+        except Exception:
+            logger.exception("No se pudieron vincular los anuncios nuevos")
+        return salida
 
     # ------------------------------------------------------------------ alertas
-    def alertas(self, hoy: date) -> List[Alerta]:
+    def alertas(self, hoy: date, ahora: Optional[datetime] = None) -> List[Alerta]:
         anuncios = self._repo.anuncios_con_vinculo()
         ids_ofertas = {a["oferta_id"] for a in anuncios if a.get("oferta_id")}
         ofertas = {}
@@ -116,6 +136,12 @@ class MetaAnunciosService:
         resultado = evaluar(
             anuncios, productos, ofertas, self._repo.metricas_por_anuncio(desde), self._repo.ventas_por_anuncio(desde), umbrales
         )
+        hora = (ahora or self._reloj()).astimezone(ZONA).hour
+        sin_gasto = alerta_sin_gasto(
+            anuncios, self._repo.gasto_por_dia(hoy - timedelta(days=7)), hoy, hora, int(parametros.valor("meta.alerta_sin_gasto"))
+        )
+        if sin_gasto is not None:
+            resultado.append(sin_gasto)
         resultado += alerta_de_regateo(self._repo.regateo_por_producto(hoy - timedelta(days=6)), int(parametros.valor("precios.alerta_regateo_pct")))
         return resultado
 

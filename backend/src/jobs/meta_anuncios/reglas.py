@@ -4,6 +4,7 @@ con los umbrales del dueño; la IA no interviene. Solo R1 y R2 pueden pedir paus
 solo avisan (pausar por rendimiento podría apagar un anuncio que sí vende).
 """
 from dataclasses import dataclass
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
@@ -111,4 +112,53 @@ def alerta_de_regateo(por_producto: List[Dict[str, Any]], porcentaje: int, minim
             salida.append(
                 Alerta("R9", fila["sku"], f"{con} de {ventas} ventas de {fila.get('nombre') or fila['sku']} se cerraron con rebaja por regateo: revisa el precio o el límite.")
             )
+    return salida
+
+
+def alerta_sin_gasto(
+    anuncios: List[Dict[str, Any]], gasto_por_dia: Dict[Any, Decimal], hoy: date, hora: int, hora_hoy: int
+) -> Optional[Alerta]:
+    """R10 (entrada 0.0.187): hay anuncios ACTIVOS pero Meta no gasta. El 25 de noviembre la cuenta llegó a su límite de gasto y
+    los anuncios estuvieron 5 días detenidos sin aviso. Revisa AYER (día completo) y, desde `hora_hoy` (0 = no), HOY cuando ayer sí
+    gastó. `gasto_por_dia`: fecha -> gasto total de la cuenta. Solo avisa; nunca toca la campaña."""
+    activos = [a for a in anuncios if a.get("estado_efectivo") == ACTIVO]
+    if not activos:
+        return None
+    ayer = hoy - timedelta(days=1)
+    gasto_ayer = Decimal(str(gasto_por_dia.get(ayer) or 0))
+    gasto_hoy = Decimal(str(gasto_por_dia.get(hoy) or 0))
+    antes = [Decimal(str(gasto_por_dia.get(hoy - timedelta(days=d)) or 0)) for d in range(2, 8)]
+    n = len(activos)
+    cuantos = f"{n} anuncio activo" if n == 1 else f"{n} anuncios activos"
+    causa = "Revisa en Meta el límite de gasto de la cuenta, el método de pago y la entrega de los anuncios."
+    # Ayer en cero: solo si alguna vez gastó en la semana (un anuncio recién creado que nunca arrancó tiene su propia revisión).
+    if gasto_ayer == 0 and any(g > 0 for g in antes):
+        return Alerta("R10", f"cuenta:{ayer.isoformat()}", f"Tienes {cuantos} pero ayer Meta no gastó nada. {causa}")
+    if hora_hoy and hora >= hora_hoy and gasto_hoy == 0 and gasto_ayer > 0:
+        return Alerta("R10", f"cuenta:{hoy.isoformat()}", f"Tienes {cuantos} pero hoy Meta todavía no gasta nada (ayer sí). {causa}")
+    return None
+
+
+def vinculos_automaticos(anuncios: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Entrada 0.0.187: un anuncio nuevo sin vínculo hereda el producto u oferta de los demás anuncios de su CONJUNTO; si el
+    conjunto no tiene ninguno vinculado, los de su CAMPAÑA. Solo si todos los vinculados apuntan a lo mismo: ante la duda, nada
+    (lo avisa R7). Devuelve [{id_anuncio, nombre, producto_sku, oferta_id, por}] con `por` = «conjunto» o «campaña»."""
+
+    def _destinos(filtro) -> set:
+        return {(a.get("producto_sku"), a.get("oferta_id")) for a in anuncios if filtro(a) and (a.get("producto_sku") or a.get("oferta_id"))}
+
+    salida = []
+    for anuncio in anuncios:
+        if anuncio.get("producto_sku") or anuncio.get("oferta_id"):
+            continue
+        conjunto, campana = anuncio.get("id_conjunto"), anuncio.get("id_campana")
+        destinos, por = set(), None
+        if conjunto:
+            destinos, por = _destinos(lambda a: a.get("id_conjunto") == conjunto), "conjunto"
+        if not destinos and campana:
+            destinos, por = _destinos(lambda a: a.get("id_campana") == campana), "campaña"
+        if len(destinos) != 1:
+            continue
+        sku, oferta_id = next(iter(destinos))
+        salida.append({"id_anuncio": anuncio["id_anuncio"], "nombre": anuncio.get("nombre"), "producto_sku": sku, "oferta_id": oferta_id, "por": por})
     return salida

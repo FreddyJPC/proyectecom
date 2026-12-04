@@ -25,6 +25,7 @@ from src.routes.entregas.repository import EntregaRepository
 from src.routes.gestion.tipos import ESTADOS_EN_MANOS_DEL_DUENO
 from src.routes.ventas.origen import es_de_cierre_manual
 
+from .confirmacion import MODOS_AGENCIA_PRIMERO
 from .contexto_contacto import formatear_historial
 from .ficha import formatear_ficha_producto
 from .instrucciones import instrucciones_vigentes
@@ -509,9 +510,9 @@ class VictoriaConversationService:
     def _formatear_contexto_lead(lead: dict, producto: Optional[dict] = None) -> str:
         agencia = lead.get("tipo_entrega") == "agencia"
         propio = es_de_cierre_manual(producto)
-        modo = str(parametros.valor("entrega.modo") or "solo_agencia")
-        # En «Solo agencia» la dirección de la casa no se pide: la de la agencia la escribe el asesor.
-        sin_direccion = agencia or (not propio and not lead.get("tipo_entrega") and modo == "solo_agencia")
+        modo = str(parametros.valor("entrega.modo") or "agencia_primero")
+        # Mientras se pregunta primero la agencia, la dirección de la casa no se pide: la de la agencia la escribe el asesor.
+        sin_direccion = agencia or (not propio and not lead.get("tipo_entrega") and modo in MODOS_AGENCIA_PRIMERO)
         campos = {
             "Nombre": lead.get("nombre_cliente"),
             # Con retiro en agencia la dirección la define un asesor: no es un dato que falte pedirle al cliente.
@@ -535,6 +536,13 @@ class VictoriaConversationService:
         if not lead.get("tipo_entrega") and not propio:
             partes.append(
                 {
+                    # Entrada 0.0.187 (decisión de Freddy): primero la agencia; si prefiere su casa, se acepta sin problema.
+                    "agencia_primero": (
+                        "Entrega: enviamos a todo el país por Servientrega (envío gratis). Ofrece primero el retiro en una agencia "
+                        "de Servientrega de su ciudad: cuando sepas su ciudad, pregúntale a qué agencia se lo enviamos. No le "
+                        "pidas la dirección de su casa de entrada; si dice que prefiere recibirlo en su casa, dile que está bien, "
+                        "que no hay problema, y usa elegir_tipo_entrega con tipo domicilio."
+                    ),
                     "solo_agencia": (
                         "Entrega: enviamos a todo el país por Servientrega, SOLO a una agencia de Servientrega de la ciudad del "
                         "cliente (envío gratis). No le pidas la dirección de su casa ni le ofrezcas domicilio: cuando sepas su "

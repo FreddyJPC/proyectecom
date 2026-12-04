@@ -351,8 +351,19 @@ class TestLoQueVictoriaVe:
         assert "2 por $45.00" in texto and "transferencia: $20.00 por unidad" in texto and "negociar_precio" in texto
         assert "mínimo" not in texto  # el límite del regateo nunca se le muestra
 
-    def test_el_precio_por_cantidad_solo_se_dice_si_preguntan(self):
-        # Entrada 0.0.167: «💡 Dato: si lleva 2…» sin que el cliente lo pidiera satura y suena a bot.
+    def test_el_combo_se_ofrece_al_presentar_el_producto(self):
+        # Entrada 0.0.187 (Freddy): «siempre que el combo esté disponible debería ofrecerlo».
+        producto = _producto("LIN", "Linterna", "25.00")
+        e = Escena(productos=(producto,), precios=PreciosEnMemoria(escalas={"LIN": [{"cantidad": 2, "precio_total": D("45")}]}))
+        texto = e.herramientas.reglas_para_victoria(producto)
+        assert "2 por $45.00" in texto and "Ofrécelo UNA vez al presentar el producto" in texto and "no insistas" in texto
+
+    def test_con_el_interruptor_apagado_el_combo_solo_si_preguntan(self, monkeypatch):
+        # La regla de la entrada 0.0.167 sigue disponible apagando «Victoria ofrece el precio por cantidad».
+        from src.routes.whatsapp import tools
+
+        original = tools.parametros.valor
+        monkeypatch.setattr(tools.parametros, "valor", lambda clave, *a, **k: False if clave == "precios.mencionar_por_cantidad" else original(clave, *a, **k))
         producto = _producto("LIN", "Linterna", "25.00")
         e = Escena(productos=(producto,), precios=PreciosEnMemoria(escalas={"LIN": [{"cantidad": 2, "precio_total": D("45")}]}))
         texto = e.herramientas.reglas_para_victoria(producto)
@@ -401,9 +412,11 @@ class TestBodegasDistintas:
     """Entrada 0.0.183: Rocketfy no deja mezclar bodegas en un pedido. Victoria no lo intenta: lo pasa al dueño, que arma un pedido
     por bodega; y el piso de regateo cuenta un despacho por bodega."""
 
+    # Entrada 0.0.187: la bodega distinta solo cuenta si el dueño la anota en la ficha (ya no se deduce del SKU).
     SET = _producto("2067-BOWL", "Set 3 en 1", "25.00")
-    TABLA = _producto("3430-117136", "Tabla de picar", "12.50")
+    TABLA = _producto("3430-117136", "Tabla de picar", "12.50", bodega="Bodega de tablas")
     OTRO_SET = _producto("2067-OTRO", "Rallador", "10.00")
+    TABLA_SIN_ANOTAR = _producto("3430-999", "Tabla sin bodega anotada", "12.50")
 
     def test_dos_bodegas_no_crea_el_pedido_y_pasa_al_dueno(self, con_parametros):
         con_parametros["precios.varios_productos"] = True
@@ -418,6 +431,13 @@ class TestBodegasDistintas:
         assert e.conversaciones.escalada
         with pytest.raises(Exception):
             e.pedido_enviado()  # a Rocketfy no se envió nada
+
+    def test_sku_distinto_sin_bodega_anotada_es_la_misma_bodega(self, con_parametros):
+        con_parametros["precios.varios_productos"] = True
+        e = Escena(productos=(self.SET, self.TABLA_SIN_ANOTAR))
+        e.usar("registrar_producto", producto_sku="2067-BOWL", producto_nombre="Set 3 en 1")
+        e.usar("registrar_producto", producto_sku="3430-999", producto_nombre="Tabla", agregar=True)
+        assert e.lead["cotizacion"]["pedidos"] == 1
 
     def test_misma_bodega_si_se_crea(self, con_parametros):
         con_parametros["precios.varios_productos"] = True

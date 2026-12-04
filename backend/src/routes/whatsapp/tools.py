@@ -49,7 +49,7 @@ from src.routes.gestion.services import GestionService
 from src.routes.gestion.tipos import TIPOS_QUE_PIDE_VICTORIA
 from src.catalogs.ecuador_locations import get_catalog
 from .coincidencia import base, buscar
-from .confirmacion import datos_que_faltan, texto_de_confirmacion
+from .confirmacion import MODOS_AGENCIA_PRIMERO, datos_que_faltan, texto_de_confirmacion
 from .cuentas import respuesta_para_victoria
 from .ubicacion import revisar_ubicacion
 from src.routes.imagenes.logica import PREFIJO_FOTO, PREFIJO_VIDEO, TIPO_VIDEO, galeria_para_enviar  # noqa: F401 (PREFIJO_* se reexportan)
@@ -836,24 +836,32 @@ class HerramientasVictoria:
 
     @staticmethod
     def _modo_entrega() -> str:
-        """solo_agencia | agencia_recomendada | solo_domicilio (parámetro `entrega.modo`, entrada 0.0.179)."""
-        return str(parametros.valor("entrega.modo") or "solo_agencia")
+        """agencia_primero | solo_agencia | agencia_recomendada | solo_domicilio (parámetro `entrega.modo`, entradas 0.0.179 y
+        0.0.187)."""
+        return str(parametros.valor("entrega.modo") or "agencia_primero")
 
     def _sugerir_agencia(self, lead_id: int) -> str:
         """Cuando ya se sabe la ciudad y nadie eligió todavía cómo recibir: según el modo, preguntar a qué agencia se envía
-        (solo agencia) o recomendarla UNA vez (agencia recomendada)."""
+        (agencia primero, solo agencia) o recomendarla UNA vez (agencia recomendada)."""
         modo = self._modo_entrega()
         if modo == "solo_domicilio":
             return ""
         lead = self._leads.obtener_por_id(lead_id) or {}
         if lead.get("tipo_entrega") or not lead.get("canton") or not self._va_por_rocketfy(lead):
             return ""
-        if modo == "solo_agencia":
+        if modo in MODOS_AGENCIA_PRIMERO:
+            cierre = (
+                "No le preguntes por su domicilio."
+                if modo == "solo_agencia"
+                # Entrada 0.0.187: la agencia va primero, pero si el cliente prefiere su casa se acepta sin pasar al asesor.
+                else "No le ofrezcas domicilio por tu cuenta; si dice que prefiere recibirlo en su casa, dile que está bien, que no "
+                "hay problema, y usa elegir_tipo_entrega con tipo domicilio."
+            )
             return (
                 "Ahora, con tus palabras y en el mismo tono de la conversación, dile que enviamos a todo el país por Servientrega "
                 "y pregúntale a qué agencia de Servientrega de su ciudad le gustaría que se lo enviemos. Idea a transmitir: "
                 f"«{parametros.valor('entrega.texto_preguntar_agencia')}». Cuando responda, usa elegir_tipo_entrega con tipo "
-                "agencia y copia lo que dijo. No le preguntes por su domicilio."
+                "agencia y copia lo que dijo. " + cierre
             )
         return (
             "Ahora recomiéndale, una sola vez y con tus palabras, que el envío llegue a una agencia de Servientrega. Idea a "
@@ -882,11 +890,7 @@ class HerramientasVictoria:
             )
         if tipo == "domicilio":
             self._leads.actualizar_tipo_entrega(lead_id, "domicilio", None)
-            falta = "" if lead.get("direccion") else " Pídele su dirección exacta"
-            return (
-                "Anotado: entrega a domicilio." + (falta + " y una referencia para encontrar su casa (frente a qué está, color, "
-                "esquina)." if falta else " Si no te la dio, pídele una referencia para encontrar su casa.")
-            )
+            return self._datos_para_domicilio(lead_id)
         dicho = (entrada.get("lo_que_dijo") or "").strip()
         self._leads.actualizar_tipo_entrega(lead_id, "agencia", dicho[:300] or None)
         lead = self._leads.obtener_por_id(lead_id) or {}
@@ -899,6 +903,31 @@ class HerramientasVictoria:
         if faltan:
             return f"{base} Mientras tanto sigue con lo que falta: {', '.join(faltan)}. Cuando tengas todo, usa mostrar_resumen_para_confirmar."
         return f"{base} Ya están los demás datos: usa mostrar_resumen_para_confirmar."
+
+    def _datos_para_domicilio(self, lead_id: int) -> str:
+        """Entrada 0.0.187: el cliente prefiere recibir en su casa. Si ya quiere comprar y todavía no se le pidieron los datos,
+        se le manda el mensaje fijo de domicilio; si ya recibió el de agencia, no se repite: se piden solo los que faltan."""
+        lead = self._leads.obtener_por_id(lead_id) or {}
+        base = "Anotado: entrega a domicilio. Si lo pidió él, dile que está bien, que no hay problema."
+        if not lead.get("producto_sku"):
+            return (
+                f"{base} Cuando diga que quiere comprar, usa pedir_datos_pedido (le llega el mensaje con los datos para enviar a "
+                "su casa)."
+            )
+        if not lead.get("datos_solicitados_en"):
+            return f"{base} " + self._handle_pedir_datos_pedido(lead_id, 0, {})
+        producto = self._productos.obtener_por_sku(lead["producto_sku"])
+        faltan = [f for f in datos_que_faltan(lead, producto, self._modo_entrega()) if f != "la dirección"]
+        if not lead.get("direccion"):
+            faltan.append("la dirección exacta de su casa")
+        if not lead.get("referencia"):
+            faltan.append("una referencia de su casa (frente a qué está, color, esquina)")
+        if not faltan:
+            return f"{base} Ya están todos los datos: usa mostrar_resumen_para_confirmar."
+        return (
+            f"{base} Ya le enviaste el mensaje con los datos: no lo repitas. Pídele solo lo que falta: {', '.join(faltan)}. "
+            "Guarda la dirección y la referencia con guardar_datos_cliente."
+        )
 
     def _handle_pedir_datos_pedido(self, lead_id: int, conversacion_id: int, entrada: dict) -> str:
         """El mensaje fijo con todos los datos del pedido (pedido de Freddy, entrada 0.0.179): lo escribe el dueño en Parámetros,
@@ -1363,7 +1392,7 @@ class HerramientasVictoria:
         if not faltan and modo != "solo_domicilio" and not lead.get("tipo_entrega") and self._va_por_rocketfy(lead):
             faltan = [
                 "la agencia de Servientrega donde lo retira (usa elegir_tipo_entrega)"
-                if modo == "solo_agencia"
+                if modo in MODOS_AGENCIA_PRIMERO
                 else "si prefiere retirar en una agencia de Servientrega o recibir en su domicilio (usa elegir_tipo_entrega)"
             ]
         if faltan:
@@ -1709,8 +1738,14 @@ class HerramientasVictoria:
         escalas = [e for e in self._cotizador.escalas_de_producto(producto["sku"]) if e.cantidad <= maximo]
         if escalas:
             lineas.append("- Precio por cantidad: " + ", ".join(f"{e.cantidad} por ${e.precio_total:.2f}" for e in escalas) + ".")
-            # Entrada 0.0.167: soltarlo de entrada satura al cliente («💡 Dato: si lleva 2…» sin que lo pidiera).
-            if not parametros.valor("precios.mencionar_por_cantidad"):
+            # Entrada 0.0.187 (decisión de Freddy): si hay combo, se ofrece siempre al presentar el producto. Con el interruptor
+            # apagado vuelve la regla de la entrada 0.0.167 (solo si el cliente pregunta).
+            if parametros.valor("precios.mencionar_por_cantidad"):
+                lineas.append(
+                    "  (Ofrécelo UNA vez al presentar el producto, en la misma frase del precio y sin emojis: por ejemplo «está en "
+                    "$X, o llévese 2 por $Y». Si no le interesa, no insistas.)"
+                )
+            else:
                 lineas.append("  (Solo dilo si el cliente pregunta por llevar más de uno o por descuentos, o si pide más de una unidad.)")
         precio = dinero(producto["precio"])
         tipo, valor = producto.get("transferencia_tipo"), producto.get("transferencia_valor")
@@ -1856,7 +1891,7 @@ class HerramientasVictoria:
         if escalas:
             texto = ", ".join(f"{e.cantidad} por ${e.precio_total:.2f}" for e in escalas)
             como = (
-                "Menciónaselo UNA vez, con naturalidad, si aún no lo hiciste."
+                "Si aún no se lo ofreciste, menciónaselo UNA vez, con naturalidad."
                 if parametros.valor("precios.mencionar_por_cantidad")
                 else "Dilo solo si el cliente pregunta."
             )

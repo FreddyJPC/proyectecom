@@ -15,7 +15,7 @@ from src.config.database import get_connection
 from src.config.parametros import parametros
 from src.integrations.meta import MetaRechazoError, MetaRespuestaDudosaError
 from src.integrations.meta.marketing import MetaMarketingClient, anuncio_desde_meta, metrica_desde_meta, normalizar_cuenta
-from src.jobs.meta_anuncios.reglas import Umbrales, alerta_de_regateo, evaluar
+from src.jobs.meta_anuncios.reglas import Umbrales, alerta_de_regateo, alerta_sin_gasto, evaluar, vinculos_automaticos
 from src.jobs.meta_anuncios.service import MetaAnunciosService
 from tests.conftest import AUTH_HEADER, mock_login_ok
 
@@ -77,6 +77,57 @@ def _resp(status=200, cuerpo=None):
     r.status_code = status
     r.json.return_value = cuerpo if cuerpo is not None else {}
     return r
+
+
+HOY = date(2026, 11, 26)
+
+
+class TestSinGasto:
+    """R10 (entrada 0.0.187): el 25 de noviembre la cuenta llegó a su límite y los anuncios estuvieron 5 días sin gastar."""
+
+    def _gastos(self, **por_dias_atras):
+        return {HOY - timedelta(days=int(k[1:])): D(v) for k, v in por_dias_atras.items()}
+
+    def test_ayer_sin_gasto_con_anuncios_activos_avisa(self):
+        alerta = alerta_sin_gasto([_anuncio()], self._gastos(d1="0", d2="8.50"), HOY, hora=9, hora_hoy=14)
+        assert alerta.regla == "R10" and "ayer Meta no gastó nada" in alerta.mensaje and "límite de gasto" in alerta.mensaje
+
+    def test_hoy_sin_gasto_desde_la_hora_avisa_solo_si_ayer_gasto(self):
+        gastos = self._gastos(d0="0", d1="9.99")
+        assert alerta_sin_gasto([_anuncio()], gastos, HOY, hora=13, hora_hoy=14) is None
+        assert "hoy Meta todavía no gasta" in alerta_sin_gasto([_anuncio()], gastos, HOY, hora=14, hora_hoy=14).mensaje
+        assert alerta_sin_gasto([_anuncio()], gastos, HOY, hora=20, hora_hoy=0) is None
+
+    def test_sin_anuncios_activos_o_campana_nueva_no_avisa(self):
+        assert alerta_sin_gasto([_anuncio(estado="PAUSED")], self._gastos(d1="0", d2="8"), HOY, 9, 14) is None
+        # Nunca gastó en la semana: un anuncio recién creado que todavía no arranca no es «dejó de gastar».
+        assert alerta_sin_gasto([_anuncio()], {}, HOY, 9, 14) is None
+        assert alerta_sin_gasto([_anuncio()], self._gastos(d0="1", d1="5"), HOY, 20, 14) is None
+
+
+def _con_grupo(id_, sku=None, oferta=None, conjunto="c1", campana="k1"):
+    return dict(_anuncio(id_, sku=sku, oferta=oferta), id_conjunto=conjunto, id_campana=campana)
+
+
+class TestVinculosAutomaticos:
+    def test_hereda_el_producto_de_su_conjunto(self):
+        anuncios = [_con_grupo("1", sku="A"), _con_grupo("2")]
+        assert vinculos_automaticos(anuncios) == [
+            {"id_anuncio": "2", "nombre": "Anuncio 2", "producto_sku": "A", "oferta_id": None, "por": "conjunto"}
+        ]
+
+    def test_conjunto_nuevo_hereda_de_su_campana(self):
+        anuncios = [_con_grupo("1", sku="A", conjunto="c1"), _con_grupo("2", conjunto="c2")]
+        assert vinculos_automaticos(anuncios)[0]["por"] == "campaña"
+
+    def test_ante_la_duda_no_vincula(self):
+        dos_productos = [_con_grupo("1", sku="A"), _con_grupo("3", sku="B"), _con_grupo("2")]
+        assert vinculos_automaticos(dos_productos) == []
+        otra_campana = [_con_grupo("1", sku="A", conjunto="c1", campana="k1"), _con_grupo("2", conjunto="c2", campana="k2")]
+        assert vinculos_automaticos(otra_campana) == []
+
+    def test_una_oferta_tambien_se_hereda(self):
+        assert vinculos_automaticos([_con_grupo("1", oferta=7), _con_grupo("2")])[0]["oferta_id"] == 7
 
 
 class TestCliente:
@@ -148,6 +199,16 @@ class RepoEnMemoria:
 
     def regateo_por_producto(self, desde):
         return []
+
+    def gasto_por_dia(self, desde):
+        return getattr(self, "gastos", {})
+
+    def vincular_si_no_tiene(self, id_anuncio, producto_sku, oferta_id, nombre):
+        self.vinculados = getattr(self, "vinculados", []) + [(id_anuncio, producto_sku, oferta_id)]
+        for anuncio in self._anuncios:
+            if anuncio["id_anuncio"] == id_anuncio:
+                anuncio.update(producto_sku=producto_sku, oferta_id=oferta_id)
+        return True
 
     def registrar_alerta(self, regla, objeto, mensaje, id_anuncio, fecha):
         clave = (regla, objeto, fecha)
@@ -224,6 +285,26 @@ class TestServicio:
         servicio, cliente = _servicio(repo)
         assert servicio.ejecutar()["alertas"] == 1
         cliente.pausar_anuncio.assert_not_called()
+
+    def test_vincula_solo_el_anuncio_nuevo_y_lo_cuenta(self, con_parametros):
+        repo = RepoEnMemoria([_con_grupo("1", sku="A"), _con_grupo("2")])
+        servicio, _ = _servicio(repo)
+        assert servicio.ejecutar()["vinculados"] == 1
+        assert repo.vinculados == [("2", "A", None)]
+        assert "Vinculé el anuncio nuevo «Anuncio 2»" in servicio._telegram.notificar_aviso.call_args[0][1]
+
+    def test_con_el_interruptor_apagado_no_vincula(self, con_parametros):
+        con_parametros["meta.vincular_anuncios_nuevos"] = False
+        repo = RepoEnMemoria([_con_grupo("1", sku="A"), _con_grupo("2")])
+        servicio, _ = _servicio(repo)
+        assert servicio.ejecutar()["vinculados"] == 0
+
+    def test_avisa_si_los_anuncios_dejan_de_gastar(self, con_parametros):
+        repo = RepoEnMemoria([_anuncio()])
+        repo.gastos = {date(2026, 11, 14): D("9"), date(2026, 11, 15): D("0")}
+        servicio, _ = _servicio(repo)
+        assert servicio.ejecutar()["alertas"] == 1
+        assert "ayer Meta no gastó nada" in servicio._telegram.notificar_aviso.call_args[0][1]
 
     def test_error_al_leer_avisa_una_vez(self, con_parametros):
         repo = RepoEnMemoria()

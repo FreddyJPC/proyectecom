@@ -53,10 +53,31 @@ class MetaAnunciosRepository:
         with get_connection() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    "select m.id_anuncio, m.nombre, m.estado, m.estado_efectivo, ap.producto_sku, ap.oferta_id "
+                    "select m.id_anuncio, m.nombre, m.estado, m.estado_efectivo, m.id_conjunto, m.id_campana, ap.producto_sku, "
+                    "ap.oferta_id "
                     "from meta_anuncios m left join anuncios_productos ap on ap.id_anuncio = m.id_anuncio"
                 )
                 return _filas(cur)
+
+    @staticmethod
+    def vincular_si_no_tiene(id_anuncio: str, producto_sku: Optional[str], oferta_id: Optional[int], nombre: Optional[str]) -> bool:
+        """Vínculo automático (entrada 0.0.187): nunca pisa uno que ya exista (el del dueño manda). True si lo creó."""
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "insert into anuncios_productos (id_anuncio, producto_sku, oferta_id, nombre) values (%s, %s, %s, %s) "
+                    "on conflict (id_anuncio) do nothing",
+                    (id_anuncio, producto_sku, oferta_id, nombre),
+                )
+                return cur.rowcount > 0
+
+    @staticmethod
+    def gasto_por_dia(desde: date) -> Dict[Any, Any]:
+        """Gasto total de la cuenta por día (para R10)."""
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute("select fecha, sum(gasto) as gasto from meta_metricas_diarias where fecha >= %s group by fecha", (desde,))
+                return {f["fecha"]: f["gasto"] for f in _filas(cur)}
 
     @staticmethod
     def productos(skus: List[str]) -> Dict[str, Dict[str, Any]]:
