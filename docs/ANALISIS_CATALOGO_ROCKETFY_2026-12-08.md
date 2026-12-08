@@ -41,3 +41,31 @@ deportiva, la cámara frontal y trasera para auto, la cámara robótica IP66, la
 - Precios del tendedero y del sellador en Ecuador (solo hubo resultados de otros países).
 - Demanda, tasa de entrega y calidad: la API no los da; se sabe vendiendo o pidiendo una muestra.
 - Que el «tendedero» sea el modelo retráctil de cuerda (la descripción lo indica) y la potencia del limpiador de vapor (no hay ficha técnica).
+
+---
+
+# Segunda búsqueda: 5 candidatos con el filtro ampliado (2026-12-08, pedido de Freddy)
+Cambios en el filtro: **stock ≥ 50** (antes 200), **ganancia ≥ $10** (antes $13) y **sin quitar la electrónica ni las cámaras**. Solo se
+sacó lo que prohíben las reglas de Meta y WhatsApp (#80: celulares, consolas, TV, streaming, cámaras espía, mascotas, suplementos, marcas)
+y lo que la clase manda evitar (salud, frágil, tallas). Resultado: **152 productos**, revisados a mano. A mano se descartaron además las
+marcas que el filtro dejó pasar (Casio, Calvin Klein, Marshall, Motorola), los suplementos (Vit, Liver, Ashwagandha…), los masajeadores y
+la rodillera (promesas de salud), y lo navideño (temporada corta).
+
+| # | Producto (SKU) | Costo → precio | Ganancia | Stock | 8 preguntas | Competencia en Ecuador | Papel |
+|---|---|---|---|---|---|---|---|
+| 1 | Barra LED con sensor de movimiento (`12-LAMPARALED-SENSOR`) | $2,80 → $35,00 (o pack de 2 a $35) | $21,57 (pack de 2: $18,77) | 1 584 | 8/8 | Sin datos de Ecuador (Chile ≈ $24 por una barra de 15 cm) | Volumen con pack |
+| 2 | Vaporizador limpiador portátil (`VAPORIZADORLIMPIADORPORTATIL`) | $14,85 → $59,99 | $34,51 | 1 145 | 7/8 | Mercado Libre $40–70 | Rentabilidad |
+| 3 | Aspirador de colchones inalámbrico (`ASPIRADOR-COLCHONES-INALAMBRICO`) | $14,75 → $49,99 | $24,61 | 542 | 7/8 | Sin datos de Ecuador (Chile ≈ $38) | Rentabilidad / sostenibilidad |
+| 4 | Tendedero de pared inoxidable (`TEND-PARE-INOX`) | $3,85 → $29,99 | $15,51 | 397 | 7/8 | Sin datos de Ecuador | Volumen |
+| 5 | Cámara frontal y trasera para auto (`CAMARAFRONTALTRASERAAUTO`) | $19,55 → $59,99 | $29,81 | 277 | 6/8 | Mercado Libre $28–90 | Rentabilidad |
+
+Cambios respecto de la primera lista:
+- El **limpiador de vapor** se reemplazó por el **vaporizador**, el mismo tipo de producto: cuesta $5,31 menos y tiene el doble de stock.
+- El **sellador al vacío** pasa a reserva.
+- Entran nuevos la barra LED, el aspirador de colchones y la cámara para auto.
+
+Reservas: sellador al vacío, cepillo eléctrico de limpieza ($12,41), lámpara solar de pared ($15,49) y mini cámara deportiva ($32,36; en
+Ecuador hay cámaras deportivas desde ≈ $30).
+
+Cuidados: el aspirador de colchones no puede anunciarse con «elimina el 99 % de los alérgenos» (promesa de salud: Meta frena el anuncio).
+La cámara para auto solo le sirve a quien tiene auto y es un aparato electrónico (más garantías).
