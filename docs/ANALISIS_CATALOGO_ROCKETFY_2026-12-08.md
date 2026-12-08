@@ -26,6 +26,17 @@ buscaron precios de la competencia en internet. Nada se publicó ni se cambió.
 | Luz LED solar ×2 | $6,65 → $29,99 | $12,71 | 4 999 | 0,35 kg | 6/8 | — | Reserva (ya viene en pack) |
 | Set 3 en 1 (el actual) | $5,85 → $30,00 | $13,52 | 2 057 | 0,15 kg | 5–6/8 | — | En prueba |
 
+## Corrección (2026-12-08, pregunta de Freddy)
+El filtro sacó **toda** la electrónica y **todas** las cámaras, y fue demasiado amplio. Lo que dicen las reglas que se anotaron en el
+pendiente #80 es más estrecho:
+- **WhatsApp** prohíbe vender **dispositivos digitales** (celulares, consolas, TV), aparatos de streaming y sus accesorios, y aparatos para
+  interferir o espiar.
+- **Los anuncios de Meta** prohíben los **equipos de vigilancia ocultos**: cámaras espía y rastreadores.
+
+Una cámara deportiva, una cámara para el auto, una bocina o unos audífonos **no** aparecen en esas listas. La parte de «aparatos con
+garantía y devoluciones» fue un criterio propio, no una regla de Meta. Los productos que quedaron fuera por error son la mini cámara
+deportiva, la cámara frontal y trasera para auto, la cámara robótica IP66, la bocina y los audífonos; están pendientes de revisión.
+
 ## Lo que no se pudo verificar
 - Precios del tendedero y del sellador en Ecuador (solo hubo resultados de otros países).
 - Demanda, tasa de entrega y calidad: la API no los da; se sabe vendiendo o pidiendo una muestra.
