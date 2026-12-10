@@ -70,3 +70,10 @@ class DatosDeProductoInvalidosError(Exception):
     def __init__(self, mensajes):
         super().__init__("; ".join(mensajes))
         self.mensajes = list(mensajes)
+
+
+class SlugWebEnUsoError(DatosDeProductoInvalidosError):
+    """La dirección web (slug) que eligió el dueño ya la usa otro producto (fase F1 de la tienda web)."""
+
+    def __init__(self):
+        super().__init__(["Esa dirección ya la usa otro producto: elige otra."])

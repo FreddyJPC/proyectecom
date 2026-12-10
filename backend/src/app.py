@@ -9,6 +9,7 @@ from src.config.parametros import parametros
 from src.config.settings import load_settings
 from src.config.supabase_auth import verificar_token
 from src.integrations.rocketfy import get_rocketfy_client
+from src.integrations.tienda_web import avisar_cambio_en_catalogo
 from src.jobs.latido import LatidoService, estado_latido
 from src.jobs.reconciliacion import ReconciliacionService
 from src.jobs.eventos_meta import EventosMetaService
@@ -37,6 +38,8 @@ from src.routes.pedidos import pedidos_bp
 from src.routes.productos import productos_bp
 from src.routes.productos_bot import productos_bot_bp
 from src.routes.productos_bot.sincronizacion import SincronizacionProductosService
+from src.routes.publico import publico_bp
+from src.routes.publico.servicio import memoria_publica
 from src.routes.ventas import ventas_bp
 from src.routes.webhooks import webhooks_bp
 from src.routes.whatsapp import whatsapp_bp
@@ -47,6 +50,16 @@ from src.routes.whatsapp.factory import get_bot_worker
 # el webhook de Rocketfy (tiene su propia autenticación por token en la URL,
 # ver src/routes/webhooks/controllers.py -- Rocketfy no puede loguearse).
 _RUTAS_SIN_LOGIN = {"/health"}
+
+# Fase F1 de la tienda web: la API pública de solo lectura (`src/routes/publico/`). La lee azoshopec.com, que no tiene
+# login. Solo se abre el método GET: cualquier otro método a /publico/ sigue pidiendo login (y no existe ninguna ruta).
+_RUTA_PUBLICA = "/publico/"
+
+# Lo que se ve en la tienda web se cambia desde estas secciones del panel. Al guardar algo en ellas se olvida la memoria
+# corta de la API pública y se avisa a la tienda para que regenere sus páginas (`integrations/tienda_web.py`).
+_RUTAS_QUE_CAMBIAN_LA_WEB = ("/productos-bot", "/categorias-producto", "/precios")
+# ...salvo las que no guardan nada del producto: «Probar con Victoria» y los borradores de la IA.
+_RUTAS_QUE_NO_CAMBIAN_LA_WEB = ("/probar", "/contenido/generar")
 
 # Scheduler del proceso (singleton). Ver start_scheduler().
 _scheduler = None
@@ -67,6 +80,8 @@ def create_app() -> Flask:
             return None
         if request.path in _RUTAS_SIN_LOGIN or request.path.startswith("/webhooks/"):
             return None
+        if request.method in ("GET", "HEAD") and request.path.startswith(_RUTA_PUBLICA):
+            return None
 
         auth_header = request.headers.get("Authorization", "")
         if not auth_header.startswith("Bearer "):
@@ -78,6 +93,21 @@ def create_app() -> Flask:
 
         g.usuario = usuario
         return None
+
+    @app.after_request
+    def _avisar_cambios_a_la_web(respuesta):
+        if (
+            request.method in ("POST", "PUT", "PATCH", "DELETE")
+            and 200 <= respuesta.status_code < 300
+            and request.path.startswith(_RUTAS_QUE_CAMBIAN_LA_WEB)
+            and not request.path.endswith(_RUTAS_QUE_NO_CAMBIAN_LA_WEB)
+        ):
+            try:
+                memoria_publica.invalidar()
+                avisar_cambio_en_catalogo()
+            except Exception:  # nunca debe romper la respuesta al panel
+                app.logger.exception("No se pudo avisar a la tienda web del cambio")
+        return respuesta
 
     app.register_blueprint(ajustes_bp)
     app.register_blueprint(anuncios_bp)
@@ -98,6 +128,7 @@ def create_app() -> Flask:
     app.register_blueprint(pedidos_bp)
     app.register_blueprint(productos_bp)
     app.register_blueprint(productos_bot_bp)
+    app.register_blueprint(publico_bp)
     app.register_blueprint(metricas_bp)
     app.register_blueprint(meta_bp)
     app.register_blueprint(precios_bp)

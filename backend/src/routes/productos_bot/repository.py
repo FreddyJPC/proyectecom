@@ -16,7 +16,7 @@ from src.config.database import get_connection
 from src.routes.entregas.repository import insertar_opciones
 from src.routes.ventas.origen import PREFIJO_SKU_PROPIO, PROVEEDOR_PROPIO_ID, PROVEEDOR_ROCKETFY_ID
 
-from .exceptions import ProductoBotYaExisteError
+from .exceptions import ProductoBotYaExisteError, SlugWebEnUsoError
 
 # Columnas de `productos_bot`. El SELECT completo (`_SELECT`) las junta con el proveedor y la categoría, que
 # vienen de otras tablas (ADR-012): `proveedor_clave`, `proveedor_nombre`, `proveedor_cierre`, `categoria_nombre`.
@@ -31,6 +31,8 @@ _COLUMNAS_TABLA = (
     # ADR-017: reglas de precio. Sin ellas «Probar con Victoria» simulaba el producto SIN descuento por transferencia,
     # regateo ni envío gratis por cantidad (la Victoria real sí las lee: `whatsapp/repository.py`). Entrada 0.0.155.
     "transferencia_tipo, transferencia_valor, regateo_tipo, regateo_valor, envio_gratis_desde_unidades, envio_gratis_desde_monto, "
+    # Fase F1 de la tienda web (migración 043): si se muestra en azoshopec.com, con qué dirección, destacado y orden.
+    "web_publicado, web_slug, web_destacado, web_orden, "
     "creado_en, actualizado_en"
 )
 
@@ -176,6 +178,34 @@ class ProductoBotGestionRepository:
                     (*campos.values(), sku),
                 )
                 return _fila(cur)
+
+    @staticmethod
+    def slug_web_en_uso(slug: str, excepto_sku: str) -> bool:
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute("select 1 from productos_bot where web_slug = %s and sku <> %s", (slug, excepto_sku))
+                return cur.fetchone() is not None
+
+    @staticmethod
+    def guardar_web(sku: str, publicado: bool, slug: Optional[str], destacado: bool, orden: Optional[int]) -> Optional[dict]:
+        """Lo que la tienda web necesita del producto (fase F1). Columnas fijas: nada llega del cliente como nombre de
+        columna. Si otro producto ya tiene esa dirección, la base lo impide (índice único) y se avisa con claridad."""
+        try:
+            with get_connection() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        _escribir(
+                            """
+                            update productos_bot set
+                                web_publicado = %s, web_slug = %s, web_destacado = %s, web_orden = %s, actualizado_en = now()
+                            where sku = %s
+                            """
+                        ),
+                        (publicado, slug, destacado, orden, sku),
+                    )
+                    return _fila(cur)
+        except psycopg2.errors.UniqueViolation as exc:
+            raise SlugWebEnUsoError() from exc
 
     @staticmethod
     def guardar_datos_rocketfy(sku: str, datos: Dict[str, Any]) -> Optional[dict]:

@@ -34,6 +34,7 @@ from .schemas import (
     editar_input_schema,
     generar_contenido_input_schema,
     guardar_entregas_input_schema,
+    guardar_web_input_schema,
     ordenar_imagenes_input_schema,
     probar_input_schema,
     recomendacion_precio_schema,
@@ -233,6 +234,20 @@ def quitar_imagen(sku: str, imagen_id: int):
     """Quita la foto de la galería. El archivo del bucket lo borra la app (con su sesión)."""
     try:
         return _detalle(_build_service().quitar_imagen(sku, imagen_id, _usuario()))
+    except _ERRORES_CONOCIDOS as exc:
+        return _responder_error(exc)
+
+
+@productos_bot_bp.put("/<sku>/web")
+def guardar_web(sku: str):
+    """Fase F1: «Mostrar en la tienda web», su dirección, «Destacado» y el orden."""
+    try:
+        data = guardar_web_input_schema.load(request.get_json(force=True, silent=True) or {})
+    except ValidationError as exc:
+        return jsonify(error="Datos inválidos.", detalle=exc.messages), 422
+
+    try:
+        return _detalle(_build_service().guardar_web(sku, data, _usuario()))
     except _ERRORES_CONOCIDOS as exc:
         return _responder_error(exc)
 
