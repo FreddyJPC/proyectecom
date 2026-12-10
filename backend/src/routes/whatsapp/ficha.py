@@ -15,6 +15,7 @@ de darle a Victoria reglas distintas por producto sin tocar sus instrucciones ge
 """
 from typing import List, Optional
 
+from src.config.negocio import negocio
 from src.config.parametros import parametros
 from src.routes.entregas.logica import texto_para_la_ficha
 from src.routes.ventas.origen import es_de_cierre_manual
@@ -48,7 +49,12 @@ def formatear_ficha_producto(producto: dict, entregas: Optional[List[dict]] = No
     # `entregas=None` = no se consultó (no se dice nada del envío); [] = se consultó y no tiene opciones.
     if entregas is not None:
         partes.append(
-            texto_para_la_ficha(bool(producto.get("envio_incluido", True)), entregas, (parametros.valor("bot.transportadora") or "").strip() or None)
+            texto_para_la_ficha(
+                bool(producto.get("envio_incluido", True)),
+                entregas,
+                (parametros.valor("bot.transportadora") or "").strip() or None,
+                nombre_negocio=negocio.nombre(),
+            )
         )
     if es_de_cierre_manual(producto):
         partes.append(CIERRE_MANUAL)

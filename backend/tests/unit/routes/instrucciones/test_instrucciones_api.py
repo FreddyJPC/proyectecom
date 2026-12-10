@@ -99,7 +99,7 @@ class TestPublicar:
         assert (cuerpo["publicada"]["nota"], cuerpo["publicada"]["creadoPor"]) == ("tono costeño", CORREO)
         assert "Hablas como guayaquileña." in instrucciones_vigentes.plantilla()  # sin esperar los 30 s
         # el prompt publicado se puede rellenar como siempre
-        instrucciones_vigentes.plantilla().format(contexto_producto="x", contexto_lead_actual="y", fecha_actual="z")
+        instrucciones_vigentes.plantilla().format(contexto_producto="x", contexto_lead_actual="y", fecha_actual="z", nombre_negocio="n")
 
     @responses.activate
     def test_publicar_sin_borrador_es_409(self):
@@ -119,7 +119,9 @@ class TestPublicar:
     def test_las_llaves_en_lo_publicado_no_rompen_a_victoria(self):
         _llamar("put", "/borrador", {"secciones": _secciones(reglas="Nunca uses {llaves} ni } sueltas.")})
         _llamar("post", "/publicar", {})
-        listo = instrucciones_vigentes.plantilla().format(contexto_producto="FICHA", contexto_lead_actual="LEAD", fecha_actual="HOY")
+        listo = instrucciones_vigentes.plantilla().format(
+            contexto_producto="FICHA", contexto_lead_actual="LEAD", fecha_actual="HOY", nombre_negocio="N"
+        )
         assert "{llaves}" in listo and "FICHA" in listo
 
 

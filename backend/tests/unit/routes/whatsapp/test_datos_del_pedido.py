@@ -184,7 +184,7 @@ class TestInstrucciones:
         assert "nunca le hables de «cantón»" in PROMPT and "ciudad (cantón)" not in PROMPT
 
     def test_responde_sola_las_preguntas_de_confianza_y_los_otros_productos(self):
-        assert "## Sobre AzoShop (respuestas que ya sabes)" in PROMPT
+        assert "## Sobre {nombre_negocio} (respuestas que ya sabes)" in PROMPT
         assert "enviamos a todo el país por Servientrega" in PROMPT and "tipo\n  otros_productos" in PROMPT
         assert "No uses\n  pasar_a_asesor por eso." in PROMPT
 

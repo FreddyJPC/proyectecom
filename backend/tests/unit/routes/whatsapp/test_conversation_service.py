@@ -485,6 +485,15 @@ class TestInstruccionesDeVictoria:
         # las secciones editables y las bloqueadas del archivo original llegan completas y sin huecos sin rellenar
         assert "Eres parte del equipo de AzoShop" in system and cuerpo_fijo("herramientas") in system and "{" not in system
 
+    def test_el_nombre_del_negocio_sale_de_los_ajustes(self, monkeypatch):
+        """Fase F4: el texto dice {nombre_negocio}; Victoria lee el nombre que el dueño puso en el panel."""
+        from src.config.negocio import negocio
+
+        monkeypatch.setattr(negocio, "nombre", lambda: "Casa Linda")
+        system = self._system_del_turno()
+        assert system.startswith("Eres Victoria, asesora de ventas de Casa Linda")
+        assert "AzoShop" not in system and system.count("Casa Linda") == 5
+
     def test_una_plantilla_fija_manda_sobre_la_vigente(self):
         system = self._system_del_turno(plantilla="Solo prueba. Producto: {contexto_producto}. Fecha: {fecha_actual}. Lead: {contexto_lead_actual}")
         assert system.startswith("Solo prueba. Producto:") and "## Tu personalidad" not in system

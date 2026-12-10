@@ -27,19 +27,58 @@ def _sin_memoria_de_configuracion():
     """Los parámetros del sistema y las instrucciones publicadas de Victoria se recuerdan 30 s en
     memoria (ver src/config/parametros y src/routes/whatsapp/instrucciones.py): cada test empieza y
     termina sin recordar nada, para que lo que uno guarde no se filtre al siguiente."""
+    from src.config.negocio import negocio
     from src.config.parametros import parametros
     from src.routes.whatsapp.instrucciones import instrucciones_vigentes
 
     parametros.invalidar()
     instrucciones_vigentes.invalidar()
+    negocio.invalidar()
     yield
     parametros.invalidar()
     instrucciones_vigentes.invalidar()
+    negocio.invalidar()
+
+
+@pytest.fixture(autouse=True)
+def _cuenta_de_prueba_es_duena(request, monkeypatch):
+    """Fase F4: el login también pide que la cuenta esté en el equipo del negocio (`usuarios_empresa`). La cuenta de prueba de
+    `mock_login_ok` entra como DUEÑO (como Freddy hoy), para que los tests de cada pantalla prueben su pantalla. Los tests de
+    los permisos llevan `@pytest.mark.acceso_real` y usan la tabla de verdad, o cambian el rol con `como_rol`."""
+    from src.config.acceso import accesos
+
+    accesos.olvidar()
+    if request.node.get_closest_marker("acceso_real"):
+        yield
+        accesos.olvidar()
+        return
+    monkeypatch.setattr(accesos, "de", lambda usuario_id: membresia_de_prueba(usuario_id or USUARIO_DE_PRUEBA))
+    yield
+    accesos.olvidar()
+
+
+USUARIO_DE_PRUEBA = "00000000-0000-0000-0000-000000000000"
+
+
+def membresia_de_prueba(usuario_id: str = USUARIO_DE_PRUEBA, rol: str = "dueno"):
+    from src.config.acceso import Membresia
+
+    return Membresia(usuario_id=usuario_id, empresa_id=1, empresa_nombre="AzoShop", rol=rol)
+
+
+def como_rol(monkeypatch, rol):
+    """Desde aquí, la cuenta de prueba entra con ese rol (o sin acceso, con `rol=None`)."""
+    from src.config.acceso import accesos
+
+    monkeypatch.setattr(accesos, "de", lambda usuario_id: membresia_de_prueba(usuario_id, rol) if rol else None)
 
 
 def pytest_configure(config):
     config.addinivalue_line(
         "markers", "confirma_datos: la prueba usa la confirmación de datos con el cliente ENCENDIDA (como en producción)"
+    )
+    config.addinivalue_line(
+        "markers", "acceso_real: la prueba usa el acceso de verdad (tabla usuarios_empresa), no la cuenta de prueba como dueño"
     )
 
 

@@ -18,6 +18,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional, Tuple
 
+from src.config.negocio import negocio
 from src.config.parametros import parametros
 from src.integrations.llm.contratos import AdjuntoLLM, BloqueSistema, LLMProvider, MensajeLLM
 from src.integrations.llm.factory import get_llm_client
@@ -161,6 +162,8 @@ class VictoriaConversationService:
             + self._pedido_actual(lead)
             + self._historial_del_cliente(conversacion, lead),
             fecha_actual=_fecha_legible_ecuador(),
+            # Fase F4: el nombre del negocio ya no está escrito en el texto (Parámetros → Tu negocio y tu equipo).
+            nombre_negocio=negocio.nombre(),
         )
 
         # Una sola lectura de los parámetros por turno: si cambian mientras Victoria

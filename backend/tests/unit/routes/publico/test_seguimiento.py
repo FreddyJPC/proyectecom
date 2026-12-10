@@ -121,6 +121,12 @@ class TestLaVenta:
         assert [(e["numero"], e["etapa"], e["guia"]) for e in datos["envios"]] == [(1, "entregado", "G1"), (2, "en_camino", "G2")]
         assert datos["pagar_al_recibir"] == "25.00"
 
+    def test_el_gracias_lleva_el_nombre_del_negocio(self):
+        """Fase F4: el nombre ya no está escrito en el código."""
+        args = (_venta(entregada_en=_t(1)), LINEAS, [{"id_rocketfy": 1, "status_id_rocketfy": 8}], {1: [_ev(8, 1)]})
+        assert s.armar_seguimiento(*args, nombre_negocio="Casa Linda")["detalle"] == "¡Gracias por comprar en Casa Linda!"
+        assert s.armar_seguimiento(*args)["detalle"] == "¡Gracias por comprar en nuestra tienda!"
+
     def test_entregada_cuando_llegaron_todos(self):
         datos = s.armar_seguimiento(
             _venta(entregada_en=_t(1)), LINEAS, [{"id_rocketfy": 1, "status_id_rocketfy": 8}], {1: [_ev(8, 1)]}

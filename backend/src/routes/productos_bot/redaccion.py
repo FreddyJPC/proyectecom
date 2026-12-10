@@ -91,7 +91,7 @@ class Borrador:
 # ---------------------------------------------------------------------------
 # Prompt
 # ---------------------------------------------------------------------------
-_REGLAS = """Eres redactor de fichas de producto para AzoShop, una tienda online ecuatoriana que vende por \
+_REGLAS = """Eres redactor de fichas de producto para {nombre_negocio}, una tienda online ecuatoriana que vende por \
 WhatsApp con pago contra entrega. Lo que escribas lo leerá Victoria, la asesora de ventas, y se lo contará a \
 clientes reales. Por eso SOLO puedes escribir lo que se pueda comprobar con los datos que se te entregan.
 
@@ -152,8 +152,10 @@ def neutralizar(texto: Optional[str]) -> str:
     return (texto or "").replace("<", "‹").replace(">", "›").strip()
 
 
-def construir_system(producto_de_salud: bool) -> str:
-    return _REGLAS + (_REGLAS_SALUD if producto_de_salud else "")
+def construir_system(producto_de_salud: bool, nombre_negocio: str = "una tienda") -> str:
+    """`nombre_negocio`: el de Parámetros → Tu negocio y tu equipo (fase F4; antes decía «AzoShop» fijo). Se reemplaza a mano
+    (no con `str.format`) porque las reglas tienen ejemplos con llaves."""
+    return _REGLAS.replace("{nombre_negocio}", nombre_negocio) + (_REGLAS_SALUD if producto_de_salud else "")
 
 
 def _o_sin_indicar(texto: Optional[str]) -> str:
