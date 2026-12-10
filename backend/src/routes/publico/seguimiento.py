@@ -18,6 +18,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from src.config.negocio import NOMBRE_DE_RESPALDO
 from src.integrations.rocketfy.constants import RocketfyStatus as S
 from src.routes.ventas.origen import CIERRE_MANUAL
 
@@ -71,7 +72,7 @@ _RESUMEN = {
     PREPARANDO: ("Estamos preparando tu pedido", "Cuando salga hacia tu ciudad, aquí verás la guía de la transportadora."),
     EN_CAMINO: ("Tu pedido va en camino", "La transportadora lo está llevando a tu ciudad."),
     EN_AGENCIA: ("Tu pedido llegó a la agencia", "Retíralo con tu cédula y el número de guía. Si no se retira a tiempo, regresa."),
-    ENTREGADO: ("Tu pedido fue entregado", "¡Gracias por comprar en AzoShop!"),
+    ENTREGADO: ("Tu pedido fue entregado", "¡Gracias por comprar en {negocio}!"),
 }
 _RESUMEN_PROPIO = {
     **_RESUMEN,
@@ -227,8 +228,10 @@ def armar_seguimiento(
     lineas: Iterable[Dict[str, Any]],
     pedidos: Iterable[Dict[str, Any]],
     eventos_por_pedido: Dict[int, List[Dict[str, Any]]],
+    nombre_negocio: str = NOMBRE_DE_RESPALDO,
 ) -> Dict[str, Any]:
-    """La respuesta de `GET /publico/seguimiento/<código>`. Solo los campos de la lista blanca (ver arriba)."""
+    """La respuesta de `GET /publico/seguimiento/<código>`. Solo los campos de la lista blanca (ver arriba).
+    `nombre_negocio`: el de Parámetros → Tu negocio y tu equipo (fase F4; antes estaba escrito aquí)."""
     propio = venta.get("proveedor_cierre") == CIERRE_MANUAL
     envios = []
     if not propio:
@@ -283,6 +286,7 @@ def armar_seguimiento(
         pasos = [p for p in pasos if p["clave"] != EN_CAMINO]
 
     titulo, detalle = _AVISOS[aviso] if aviso else (_RESUMEN_PROPIO if propio else _RESUMEN)[etapa]
+    detalle = detalle.replace("{negocio}", nombre_negocio)
     metodo = venta.get("metodo_pago") if venta.get("metodo_pago") in ("contraentrega", "transferencia") else None
     return {
         "etapa": etapa,

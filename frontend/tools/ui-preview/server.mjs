@@ -1356,6 +1356,71 @@ function manejarCuentas(req, res, p, send) {
 }
 
 
+// ---------- Negocio y equipo (F4, migración 045) ----------
+// ROL=dueno (por defecto) | asesor | lectura | sin-acceso: con qué permiso entra la cuenta del login falso.
+const ROL_SESION = process.env.ROL || "dueno";
+const NOMBRES_ROL = { dueno: "Dueño", asesor: "Asesor", lectura: "Solo lectura" };
+const empresaDemo = { id: 1, nombre: "AzoShop", actualizadaEn: ago(60 * 24 * 3), actualizadoPor: "migración 045" };
+const equipoDemo = [
+  { usuarioId: USER.id, correo: USER.email, rol: ROL_SESION === "sin-acceso" ? "dueno" : ROL_SESION, desde: ago(60 * 24 * 3), ultimoIngreso: ago(2) },
+  { usuarioId: "00000000-0000-0000-0000-0000000000a2", correo: "ventas@ejemplo.ec", rol: "dueno", desde: ago(60 * 24 * 3), ultimoIngreso: ago(60 * 26) },
+  { usuarioId: "00000000-0000-0000-0000-0000000000a3", correo: "asesora.quito@ejemplo.ec", rol: "asesor", desde: ago(60 * 24 * 2), ultimoIngreso: ago(45) },
+  { usuarioId: "00000000-0000-0000-0000-0000000000a4", correo: "contadora@ejemplo.ec", rol: "lectura", desde: ago(60 * 24), ultimoIngreso: null },
+];
+const sinAccesoDemo = [{ usuarioId: "00000000-0000-0000-0000-0000000000b1", correo: "nuevo.asesor@ejemplo.ec", desde: ago(60 * 5), ultimoIngreso: null }];
+const equipoDto = () => ({
+  miembros: equipoDemo
+    .map((m) => ({ ...m, rolNombre: NOMBRES_ROL[m.rol], esTuCuenta: m.usuarioId === USER.id }))
+    .sort((a, b) => (a.rol === "dueno" ? 0 : 1) - (b.rol === "dueno" ? 0 : 1)),
+  sinAcceso: sinAccesoDemo,
+});
+function manejarEquipo(req, res, p, send) {
+  let raw = "";
+  req.on("data", (c) => (raw += c));
+  req.on("end", () => {
+    const cuerpo = raw ? JSON.parse(raw) : {};
+    if (ROL_SESION === "sin-acceso") return send({ error: "Tu cuenta no tiene acceso a este panel. Pídele al dueño del negocio que te lo dé.", sinAcceso: true }, 403);
+    if (p === "/sesion") return send({ usuarioId: USER.id, correo: USER.email, empresaId: 1, empresaNombre: empresaDemo.nombre, rol: ROL_SESION, rolNombre: NOMBRES_ROL[ROL_SESION] });
+    if (p === "/empresa" && req.method === "GET") return send(empresaDemo);
+    if (ROL_SESION !== "dueno" && (req.method !== "GET" || p.startsWith("/equipo"))) {
+      const mensaje = p.startsWith("/equipo") && req.method === "GET" ? "Solo el dueño del negocio puede ver y cambiar el equipo." : ROL_SESION === "lectura" ? "Tu cuenta es de solo lectura: puedes mirar, pero no cambiar nada. Si hace falta, pídeselo al dueño." : "Esto solo lo puede cambiar el dueño del negocio.";
+      return send({ error: mensaje, sinPermiso: true }, 403);
+    }
+    if (p === "/empresa" && req.method === "PUT") {
+      const nombre = String(cuerpo.nombre || "").replace(/\s+/g, " ").trim();
+      if (!nombre || nombre.length > 60 || /[{}<>]/.test(nombre)) return send({ error: "Datos inválidos.", detalle: { nombre: ["El nombre debe tener de 1 a 60 caracteres, sin { } < >."] } }, 422);
+      Object.assign(empresaDemo, { nombre, actualizadaEn: new Date().toISOString(), actualizadoPor: USER.email });
+      return send(empresaDemo);
+    }
+    if (p === "/equipo" && req.method === "GET") return send(equipoDto());
+    const id = decodeURIComponent(p.split("/")[2] || "");
+    const i = equipoDemo.findIndex((m) => m.usuarioId === id);
+    const duenos = equipoDemo.filter((m) => m.rol === "dueno").length;
+    const ultimoDueno = i >= 0 && equipoDemo[i].rol === "dueno" && duenos === 1;
+    if (req.method === "PUT") {
+      if (!NOMBRES_ROL[cuerpo.rol]) return send({ error: "Datos inválidos.", detalle: { rol: ["El permiso no existe."] } }, 422);
+      if (ultimoDueno && cuerpo.rol !== "dueno") return send({ error: "El negocio no puede quedarse sin dueño: primero haz dueño a otra persona." }, 409);
+      if (i >= 0) equipoDemo[i].rol = cuerpo.rol;
+      else {
+        const j = sinAccesoDemo.findIndex((c) => c.usuarioId === id);
+        if (j < 0) return send({ error: "Esa cuenta no existe." }, 404);
+        const [c] = sinAccesoDemo.splice(j, 1);
+        equipoDemo.push({ usuarioId: c.usuarioId, correo: c.correo, rol: cuerpo.rol, desde: new Date().toISOString(), ultimoIngreso: c.ultimoIngreso });
+      }
+      return send(equipoDto());
+    }
+    if (req.method === "DELETE") {
+      if (i < 0) return send({ error: "Esa cuenta no está en el equipo." }, 404);
+      if (ultimoDueno) return send({ error: "El negocio no puede quedarse sin dueño: primero haz dueño a otra persona." }, 409);
+      const [m] = equipoDemo.splice(i, 1);
+      sinAccesoDemo.push({ usuarioId: m.usuarioId, correo: m.correo, desde: m.desde, ultimoIngreso: m.ultimoIngreso });
+      return send(equipoDto());
+    }
+    send({ error: "mock: método no implementado" }, 405);
+  });
+}
+
+
 // ---------- Precios y ofertas (ADR-017) ----------
 const vinculosOferta = { "120210000555": { ofertaId: 2, nombre: "Zapatos 2x1" } };
 const reglasPrecio = {};
@@ -1628,6 +1693,7 @@ const server = http.createServer((req, res) => {
     if (p.startsWith("/ventas/")) return manejarVentas(req, res, p, send);
     if (p === "/categorias-producto") return manejarCategorias(req, res, p, send);
     if (p === "/cuentas-bancarias" || p.startsWith("/cuentas-bancarias/")) return manejarCuentas(req, res, p, send);
+    if (p === "/sesion" || p === "/empresa" || p === "/equipo" || p.startsWith("/equipo/")) return manejarEquipo(req, res, p, send);
     if (p.startsWith("/inmuebles") || p.startsWith("/visitas") || p.startsWith("/numeros-whatsapp")) return manejarInmuebles(req, res, p, q, send);
     if (p.startsWith("/meta/")) return manejarMeta(req, res, p, send);
     if (p.startsWith("/precios/")) return manejarPrecios(req, res, p, q, send);

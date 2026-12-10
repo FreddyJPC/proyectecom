@@ -93,6 +93,9 @@ export function migasDe(pathname: string): Miga[] {
   if (seccion.url === "/catalogo" && resto === "propio/nuevo") {
     return [{ label: seccion.title, href: `${seccion.url}?tab=mis-productos` }, { label: "Publicar producto propio" }];
   }
+  if (seccion.url === "/parametros" && resto === "negocio") {
+    return [{ label: seccion.title, href: seccion.url }, { label: "Tu negocio y tu equipo" }];
+  }
   if (seccion.url === "/parametros" && resto === "instrucciones") {
     return [{ label: seccion.title, href: seccion.url }, { label: "Instrucciones de Victoria" }];
   }

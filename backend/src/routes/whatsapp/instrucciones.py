@@ -18,6 +18,9 @@ Qué protege esta estructura (los riesgos que se analizaron antes de aprobar la 
     archivo del código: NUNCA se queda sin instrucciones.
   - Todo el texto viaja en cada mensaje: hay un largo máximo por sección y total.
 
+El nombre del negocio no está escrito en el texto: dice `{nombre_negocio}` y el sistema pone el de Parámetros → Tu negocio y tu
+equipo (fase F4, multiempresa paso 1). Es la única variable que se puede usar en las secciones editables (`VARIABLES`).
+
 Lo que NO cambia: el dinero, el stock, la cantidad y la pausa de productos los decide el código
 (ADR-010); un prompt peor puede empeorar el trato, pero no puede saltarse esas reglas.
 """
@@ -36,13 +39,16 @@ logger = logging.getLogger(__name__)
 RUTA_ORIGINAL = Path(__file__).resolve().parent / "victoria_system_prompt.txt"
 
 # Largo máximo del prompt completo ya armado (el original ronda los 18.100 caracteres desde la entrada 0.0.179, con la sección «Sobre
-# AzoShop»; se deja margen para que el dueño amplíe las secciones editables).
+# el negocio»; se deja margen para que el dueño amplíe las secciones editables).
 MAXIMO_TOTAL = 20000
 # Clave de los errores que no son de una sección en particular.
 GENERAL = "_general"
 
 # Huecos que el sistema rellena en cada mensaje (ver conversation_service.procesar_turno).
-HUECOS = ("contexto_producto", "contexto_lead_actual", "fecha_actual")
+HUECOS = ("contexto_producto", "contexto_lead_actual", "fecha_actual", "nombre_negocio")
+
+# Los únicos huecos que se pueden escribir en una sección editable: el sistema los rellena (el resto de llaves se escapan).
+VARIABLES = ("nombre_negocio",)
 
 
 @dataclass(frozen=True)
@@ -59,7 +65,8 @@ class Seccion:
 SECCIONES = (
     Seccion(
         "intro", None, "Quién es Victoria",
-        "La primera frase: presenta el rol de Victoria y de qué tienda es.", True, 500,
+        "La primera frase: presenta el rol de Victoria y de qué tienda es. Donde dice {nombre_negocio} va el nombre de tu negocio.",
+        True, 500,
     ),
     Seccion(
         "personalidad", "Tu personalidad", "Personalidad y tono",
@@ -71,7 +78,7 @@ SECCIONES = (
         "cuándo recién pedir los datos del pedido (entrada 0.0.167).", True, 2500,
     ),
     Seccion(
-        "negocio", "Sobre AzoShop (respuestas que ya sabes)", "Sobre AzoShop",
+        "negocio", "Sobre {nombre_negocio} (respuestas que ya sabes)", "Sobre tu negocio",
         "Lo que Victoria responde sola sobre la tienda: dónde estamos y desde dónde enviamos, el pago al recibir para dar "
         "confianza, qué hacer si cuentan una mala experiencia en otra tienda y si piden otros productos o un catálogo "
         "(entrada 0.0.179).", True, 2000,
@@ -180,8 +187,12 @@ def cuerpo_fijo(id_seccion: str) -> str:
 # ----------------------------------------------------------------------------
 def _escapar(texto: str) -> str:
     """Las llaves del texto escrito por una persona no son huecos del sistema: se escapan para
-    que `str.format` las deje tal cual y no pueda fallar por ellas."""
-    return texto.replace("{", "{{").replace("}", "}}")
+    que `str.format` las deje tal cual y no pueda fallar por ellas. Solo `{nombre_negocio}` (`VARIABLES`)
+    queda como hueco, para que el sistema ponga el nombre del negocio."""
+    escapado = texto.replace("{", "{{").replace("}", "}}")
+    for variable in VARIABLES:
+        escapado = escapado.replace("{{" + variable + "}}", "{" + variable + "}")
+    return escapado
 
 
 def ensamblar(secciones: Optional[Mapping[str, str]] = None) -> str:

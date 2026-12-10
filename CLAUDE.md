@@ -80,6 +80,12 @@ Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
   **lista blanca de campos** (servicio + esquema): nunca costos, proveedor, márgenes, notas internas ni la foto de Rocketfy. Un campo
   nuevo hacia la web se agrega a propósito en los dos lugares y lo cubre el test de fugas (`tests/unit/routes/publico`). Un producto
   sale en la web solo si el dueño lo marcó, está activo (o agotado) y tiene una foto subida.
+- **Multiempresa y permisos (ADR-021, F4):** **toda tabla nueva lleva `empresa_id bigint not null default 1`** con llave a
+  `empresas` (lo vigila `tests/unit/test_empresas_en_tablas.py`). Solo entra al panel quien está en `usuarios_empresa` (dueño /
+  asesor / solo lectura); los permisos se deciden SOLO en `src/config/acceso.py`: **una ruta nueva que cambia algo queda solo para
+  el dueño** salvo que se agregue a propósito a la lista del asesor. El negocio nunca queda sin dueño. **No escribir «AzoShop» en
+  textos para el cliente ni en instrucciones de IA**: se usa `negocio.nombre()` (`src/config/negocio.py`) o `{nombre_negocio}` en
+  las instrucciones de Victoria. En las pruebas la cuenta es dueña; para probar permisos, `como_rol(...)` o el marcador `acceso_real`.
   **Única excepción aprobada (entrada 0.0.181):** el aviso del envío «ya está en la agencia» (`routes/webhooks/aviso_agencia.py`,
   plantilla `pedido_en_agencia`): una vez por pedido, nunca a «no contactar», con interruptor `entrega.avisar_cliente_en_agencia`.
 - **Una venta, varios pedidos (entrada 0.0.181):** Rocketfy separa los productos de proveedores distintos; cada pedido es una fila de

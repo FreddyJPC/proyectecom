@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, Callable, Deque, Dict, List, Optional
 
+from src.config.negocio import negocio
 from src.routes.imagenes.logica import TIPO_VIDEO, tipo_de
 from src.routes.precios.reglas import dinero, precio_transferencia
 from src.routes.precios.repository import PreciosRepository, vigente
@@ -365,7 +366,9 @@ class PublicoServicio:
             datos = self._repo.venta_por_codigo(codigo)
             if datos is None or vencido(datos["venta"], self._reloj()):
                 return None
-            return armar_seguimiento(datos["venta"], datos["lineas"], datos["pedidos"], datos["eventos"])
+            return armar_seguimiento(
+                datos["venta"], datos["lineas"], datos["pedidos"], datos["eventos"], nombre_negocio=negocio.nombre()
+            )
 
         resultado = self._memoria_seguimiento.obtener(f"seguimiento|{codigo}", calcular)
         if resultado is None:

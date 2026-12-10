@@ -108,6 +108,12 @@ class TestTextos:
         # Ni con la respuesta modelo dejaba de decir «incluido en el precio»: ahora está prohibido con todas las letras.
         assert "no lo confirmes ni lo niegues" in texto and "información interna" in texto
 
+    def test_ficha_con_envio_incluido_nombra_al_negocio(self):
+        """Fase F4: antes decía «En AzoShop…» fijo."""
+        texto = texto_para_la_ficha(True, [], nombre_negocio="Casa Linda")
+        assert "«En Casa Linda el envío de este producto no tiene costo" in texto
+        assert "información interna de Casa Linda" in texto and "AzoShop" not in texto
+
     def test_con_envio_incluido_las_opciones_guardadas_no_se_listan(self):
         assert texto_para_la_ficha(True, OPCIONES) == texto_para_la_ficha(True, [])
 

@@ -15,6 +15,7 @@ Qué NO hace, a propósito:
 import logging
 from typing import List, Optional
 
+from src.config.negocio import negocio
 from src.config.parametros import parametros
 from src.integrations.llm import LLMAuthError, LLMError, LLMRateLimitError, MensajeLLM
 from src.routes.ajustes.services import AjustesService
@@ -120,7 +121,7 @@ class ContenidoIAService:
         }
 
         # 3) La IA. Se le pide el borrador con una herramienta forzada.
-        system = construir_system(notas.producto_de_salud)
+        system = construir_system(notas.producto_de_salud, negocio.nombre())
         mensaje = construir_mensaje(datos_rocketfy, notas, ficha, campos)
         herramienta = herramienta_borrador(campos)
         modelo = self._nombre_del_modelo()
