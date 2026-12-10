@@ -143,6 +143,11 @@ class VictoriaConversationService:
             telefono=conversacion.get("telefono"),
             dias_atribucion=parametros.valor("leads.dias_atribucion"),
         )
+        # Fase F1 de la tienda web: si el cliente tocó «Pedir por WhatsApp» en azoshopec.com, su mensaje trae
+        # «(ref web: …)» y el lead recuerda qué producto estaba viendo.
+        slug_web = self._referencia_web_pendiente(pendientes)
+        if slug_web:
+            lead = self._registrar_llegada_web(lead, slug_web)
 
         producto_contexto = self._resolver_producto_contexto(lead, conversacion)
         plantilla = self._plantilla_fija if self._plantilla_fija is not None else instrucciones_vigentes.plantilla()
@@ -150,7 +155,8 @@ class VictoriaConversationService:
             plantilla,
             contexto_producto=self._aviso_producto_no_disponible(lead, producto_contexto)
             + self._formatear_contexto_producto(producto_contexto)
-            + self._contexto_de_precios(lead, conversacion, producto_contexto),
+            + self._contexto_de_precios(lead, conversacion, producto_contexto)
+            + self._texto_de_la_tienda_web(lead, producto_contexto, slug_web),
             contexto_lead_actual=self._formatear_contexto_lead(lead, producto_contexto)
             + self._pedido_actual(lead)
             + self._historial_del_cliente(conversacion, lead),
@@ -419,11 +425,66 @@ class VictoriaConversationService:
         if lead.get("producto_sku"):
             producto = self._productos.obtener_por_sku(lead["producto_sku"])
             return producto if self._esta_activo(producto) else None
+        # El que vio en la tienda web va antes que el del anuncio: llegar por un anuncio lo borra del lead, así que si sigue
+        # ahí, la web fue la llegada más reciente.
+        if lead.get("web_producto_sku"):
+            producto = self._productos.obtener_por_sku(lead["web_producto_sku"])
+            if self._esta_activo(producto):
+                return producto
         if conversacion.get("id_anuncio"):
             producto = self._productos.obtener_por_id_anuncio(conversacion["id_anuncio"])
             if self._esta_activo(producto):
                 return producto
         return None
+
+    @staticmethod
+    def _referencia_web_pendiente(pendientes: List[dict]) -> Optional[str]:
+        """La «ref web» más reciente entre los mensajes del cliente aún sin responder (la que puso la tienda web)."""
+        from src.routes.publico.slug import extraer_referencia_web  # perezoso: el bot no necesita cargar la API pública
+
+        for fila in reversed(pendientes or []):
+            slug = extraer_referencia_web(fila.get("contenido")) if fila.get("rol") == "cliente" else None
+            if slug:
+                return slug
+        return None
+
+    def _registrar_llegada_web(self, lead: dict, slug: str) -> dict:
+        """Guarda en el lead el producto que el cliente vio en la web (y el origen «tienda_web» si era «directo»). Devuelve el
+        lead actualizado. Best-effort: si la dirección no es de ningún producto o algo falla, Victoria responde igual."""
+        try:
+            producto = self._productos.obtener_por_slug_web(slug)
+            if producto is None:
+                return lead
+            if lead.get("web_producto_sku") != producto["sku"] or lead.get("origen") == "directo":
+                self._leads.registrar_llegada_web(lead["id"], producto["sku"])
+        except Exception:
+            logger.exception("No se pudo registrar la llegada desde la tienda web", extra={"lead_id": lead.get("id")})
+            return lead
+        actualizado = dict(lead, web_producto_sku=producto["sku"])
+        if actualizado.get("origen") == "directo":
+            actualizado["origen"] = "tienda_web"
+        return actualizado
+
+    @staticmethod
+    def _texto_de_la_tienda_web(lead: dict, producto: Optional[dict], slug_en_mensaje: Optional[str]) -> str:
+        """Le explica a Victoria que el cliente viene de la tienda web y qué producto estaba viendo."""
+        sku = lead.get("web_producto_sku")
+        if not sku and not slug_en_mensaje:
+            return ""
+        nota = "El texto «(ref web: …)» de su mensaje lo agrega la tienda sola: no lo menciones."
+        if sku and producto is not None and producto.get("sku") == sku:
+            texto = (
+                f"El cliente escribió desde la tienda web (azoshopec.com) mientras veía «{producto.get('nombre')}»: "
+                f"lo más probable es que pregunte por ese producto. {nota}"
+            )
+        elif lead.get("producto_sku"):
+            texto = f"El cliente llegó desde la tienda web (azoshopec.com). {nota}"
+        else:
+            texto = (
+                "El cliente escribió desde la tienda web (azoshopec.com) por un producto que ya no está disponible. "
+                f"Explícaselo con naturalidad y ofrécele los productos disponibles de la lista. {nota}"
+            )
+        return f"\n\n{texto}"
 
     @staticmethod
     def _esta_activo(producto: Optional[dict]) -> bool:

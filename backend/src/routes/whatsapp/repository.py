@@ -44,7 +44,7 @@ _COLUMNAS_LEAD = (
     "entrega_opcion_id, entrega_nombre, entrega_tipo, costo_envio, "
     "captura_pago_url, estado, id_pedido_local, id_pedido_rocketfy, creado_en, actualizado_en, "
     "temperatura, temperatura_motivo, temperatura_origen, temperatura_en, temperatura_fijada_hasta, motivo_perdida, "
-    "cerrado_en, origen, id_anuncio, ctwa_clid, datos_confirmacion_pedida_en, datos_confirmados_en, "
+    "cerrado_en, origen, id_anuncio, ctwa_clid, web_producto_sku, datos_confirmacion_pedida_en, datos_confirmados_en, "
     # ADR-017: líneas del pedido, la cotización del código y el estado del regateo.
     "lineas, cotizacion, total_transferencia, regateo, "
     # Entrega en agencia y datos de envío para el repartidor (migración 035).
@@ -210,6 +210,14 @@ class ConversacionRepository:
                     "update conversaciones set estado = 'en_gestion', vista_en = null, pendiente_desde = now(), recordatorios_enviados = 0, ultimo_recordatorio_en = null, actualizada_en = now() where id = %s",
                     (conversacion_id,),
                 )
+
+    @staticmethod
+    def marcar_llegada_web(conversacion_id: int) -> None:
+        """El cliente volvió a escribir desde la tienda web: una conversación «directo» pasa a «tienda_web». Una que vino por un
+        anuncio se queda así (el anuncio es lo que mide la ventana gratuita y lo que se le reporta a Meta)."""
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute("update conversaciones set origen = 'tienda_web' where id = %s and origen = 'directo'", (conversacion_id,))
 
     @staticmethod
     def actualizar_timestamp(conversacion_id: int) -> None:
@@ -560,6 +568,20 @@ class ProductoBotRepository:
                 return dict(zip(cols, row))
 
     @staticmethod
+    def obtener_por_slug_web(slug: str) -> Optional[dict]:
+        """El producto cuya dirección en la tienda web es `slug` (la «ref web» que trae el mensaje del cliente). No exige que
+        siga publicado en la web: si el dueño lo quitó de la web pero sigue activo, Victoria igual puede venderlo; si está
+        pausado, quien llama lo descarta como con un anuncio."""
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(f"{_SELECT_PRODUCTO_BOT} where p.web_slug = %s", (slug,))
+                row = cur.fetchone()
+                if row is None:
+                    return None
+                cols = [d[0] for d in cur.description]
+                return dict(zip(cols, row))
+
+    @staticmethod
     def obtener_por_id_anuncio(id_anuncio: str) -> Optional[dict]:
         with get_connection() as conn:
             with conn.cursor() as cur:
@@ -752,6 +774,22 @@ class LeadRepository:
                     (lead["id"], lead["temperatura"]),
                 )
                 return lead
+
+    @staticmethod
+    def registrar_llegada_web(lead_id: int, sku: str) -> None:
+        """El cliente escribió desde la tienda web viendo el producto `sku`: el lead recuerda ese producto (la llegada más
+        reciente manda) y, si era «directo», pasa a «tienda_web». Uno que vino por un anuncio conserva su atribución."""
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    update leads set web_producto_sku = %s,
+                                     origen = case when origen = 'directo' then 'tienda_web' else origen end,
+                                     actualizado_en = now()
+                    where id = %s
+                    """,
+                    (sku, lead_id),
+                )
 
     @staticmethod
     def obtener_o_crear(conversacion_id: int, contacto_id: int, telefono: Optional[str], dias_atribucion: int = 30) -> dict:

@@ -17,6 +17,12 @@
 --   web_visible     Si la categoría se muestra en el menú de la web (una categoría solo interna se apaga aquí).
 --   imagen_url      Foto de la categoría en la portada (opcional; enlace https).
 --   orden           Orden en el menú de la web (menor = antes).
+-- leads
+--   web_producto_sku  El producto que el cliente estaba viendo en la web cuando escribió por WhatsApp (su mensaje trae
+--                     «(ref web: …)»). Como `id_anuncio`, es POR LEAD (cada intención de compra) y vale la llegada MÁS
+--                     RECIENTE: si después llega por un anuncio, se borra. Victoria lo usa para saber de qué producto hablar
+--                     mientras el cliente no elija otro. El origen del lead pasa de «directo» a «tienda_web» (uno que vino
+--                     por un anuncio sigue siendo «anuncio»: esa atribución la necesita Meta).
 
 alter table productos_bot
     add column if not exists web_publicado boolean not null default false,
@@ -80,3 +86,7 @@ update categorias_producto c
  where n.id = c.id;
 
 create unique index if not exists uq_categorias_producto_slug on categorias_producto (slug) where slug is not null;
+
+-- Llegadas desde la tienda web (ver arriba). Sin llave foránea, como `producto_sku`: el lead guarda la referencia aunque el
+-- producto se archive después.
+alter table leads add column if not exists web_producto_sku text;
