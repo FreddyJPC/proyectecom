@@ -9,12 +9,13 @@
 ## 1. Qué es el proyecto
 **PROYECTECOM** es el sistema operativo de **AzoShop** (dropshipping en
 Ecuador, venta por WhatsApp con cobro contra entrega, logística con
-Rocketfy). Tres piezas en un **monorepo** (ADR-008):
+Rocketfy). Piezas en un **monorepo** (ADR-008):
 
 | Carpeta | Qué es | Producción |
 |---|---|---|
 | `backend/` | API Flask + webhooks + jobs + bot Victoria (Claude) | Railway |
 | `frontend/` | Dashboard Next.js (pedidos, incidencias, catálogo, métricas, conversaciones) | Vercel |
+| `tienda/` | Tienda pública azoshopec.com (Next.js, solo lee `/publico/*`; ADR-020 F2) | Vercel (proyecto aparte, aún sin crear) |
 | `docs/`, `docs_para_claude/` | Documentación del proveedor y del proyecto | — |
 
 Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
@@ -26,6 +27,7 @@ Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
 3. `docs/DESPLIEGUE.md` si el tema es producción.
 4. `frontend/AGENTS.md` antes de tocar el frontend (esta versión de Next.js
    tiene cambios incompatibles; leer la guía en `node_modules/next/dist/docs/`).
+   Lo mismo con `tienda/AGENTS.md` y `tienda/README.md` antes de tocar la tienda.
 5. `RESUMEN_FASE1.md` para una visión general en lenguaje llano.
 
 ## 3. Cómo trabajar con Freddy
@@ -171,6 +173,10 @@ PostgreSQL 16 (`/usr/lib/postgresql/16/bin`):
   debe dar **SIN VIOLACIONES**; revisar capturas en escritorio y móvil, claro y
   oscuro (ver el README de esa carpeta). Antes de tocar Next.js, leer
   `frontend/AGENTS.md`.
+- **Tienda (`tienda/`)**: `npm run lint`, `npx next build` y `node tools/revisar.mjs` contra la API simulada
+  (`tienda/tools/README.md`) deben terminar en **TODO OK** (axe sin violaciones, sin desborde a 390 px y los recorridos).
+  Textos para todo Ecuador, **nunca pago con tarjeta**, plazos y costos de envío solo los que vienen del panel, nada de
+  marcas de terceros. Sin login, carrito ni Supabase: la tienda solo lee `/publico/*`.
 
 ## 6. Control de producción: qué puedo hacer hoy y qué falta
 La meta de Freddy es trabajar desde cualquier lugar y que Claude opere el

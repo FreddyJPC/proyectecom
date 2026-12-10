@@ -374,6 +374,21 @@ class TestCatalogo:
         assert [p["slug"] for p in cliente.get("/publico/catalogo?categoria=testweb-cat&q=ACERO").get_json()["productos"]] == ["testweb-a"]
         assert cliente.get("/publico/catalogo?categoria=testweb-cat&q=%25").get_json()["total"] == 0
 
+    @pytest.mark.parametrize("consulta", ["lampara", "LAMPARA", "lámpara", "Lampara%20pina", "pina%20%20lampara"])
+    def test_busqueda_sin_tildes_y_por_palabras(self, consulta):
+        """En el celular casi nadie escribe tildes: «lampara» encuentra «Lámpara» y «pina» encuentra «Piña». Cada palabra
+        se busca por separado y en cualquier orden."""
+        cat = _categoria()
+        _producto("A", categoria_id=cat, descripcion="Lámpara con forma de Piña")
+        _producto("B", categoria_id=cat, descripcion="Botella térmica")
+        datos = _client().get(f"/publico/catalogo?categoria=testweb-cat&q={consulta}").get_json()
+        assert [p["slug"] for p in datos["productos"]] == ["testweb-a"]
+
+    def test_todas_las_palabras_deben_aparecer(self):
+        cat = _categoria()
+        _producto("A", categoria_id=cat, descripcion="Lámpara de mesa")
+        assert _client().get("/publico/catalogo?categoria=testweb-cat&q=lampara%20botella").get_json()["total"] == 0
+
     @pytest.mark.parametrize(
         "consulta", ["orden=barato", "pagina=0", "porPagina=500", "pagina=uno", "categoria=No%20Valida"]
     )

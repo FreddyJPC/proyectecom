@@ -113,6 +113,18 @@ nuevos en Supabase Auth** (Authentication → Sign In / Providers → desactivar
 Prueba: abre la URL de Vercel, inicia sesión y revisa que el indicador de
 estado del backend (barra del dashboard) aparezca conectado.
 
+### 2.1 Tienda pública en Vercel (`tienda/`, ADR-020 F2)
+
+1. Vercel → **Add New → Project** → importa `proyectecom` otra vez (es un proyecto aparte del panel).
+2. **Root Directory:** `tienda`. Framework: Next.js. Activar «Skip deployments when there are no changes to the root directory».
+3. **Environment Variables** (ver `tienda/.env.example`): `TIENDA_WEB_REVALIDAR_SECRETO` (al menos 16 caracteres, el mismo valor
+   que en Railway). `PUBLICO_API_URL` solo si la API no está en `https://api.azoshopec.com`.
+4. Deploy y revisar la URL `*.vercel.app` (portada, catálogo, una ficha, ofertas, «Pedir por WhatsApp»).
+5. En Railway: `TIENDA_WEB_REVALIDAR_URL` = `https://<dominio de la tienda>/api/revalidar` y el mismo secreto. Prueba: cambiar un
+   precio en el panel y ver la ficha actualizada al recargar.
+6. **Dominio** (`azoshopec.com` y `www`): se mueve del proyecto viejo al nuevo **solo con el OK de Freddy** y con productos
+   publicados. El proyecto viejo (`azo-shop-front-end`) queda como vuelta atrás. Después, actualizar `TIENDA_WEB_REVALIDAR_URL`.
+
 ---
 
 ## 3. Registrar los webhooks (ya con URLs definitivas)
