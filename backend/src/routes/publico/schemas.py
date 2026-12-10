@@ -109,3 +109,50 @@ ficha_schema = FichaSchema()
 categorias_schema = CategoriaSchema(many=True)
 ofertas_schema = OfertaSchema(many=True)
 mapa_schema = MapaDelSitioSchema()
+
+
+# ---------------------------------------------------------------------------
+# «Seguir mi pedido» (fase F3). Lista blanca: nada de dirección, teléfono, cédula ni costos.
+# ---------------------------------------------------------------------------
+class PasoDeSeguimientoSchema(Schema):
+    clave = fields.Str()
+    titulo = fields.Str()
+    hecho = fields.Bool()
+    fecha = fields.Str(allow_none=True)
+
+
+class ProductoDeSeguimientoSchema(Schema):
+    nombre = fields.Str()
+    variante = fields.Str(allow_none=True)
+    cantidad = fields.Int(allow_none=True)  # vacío en «Otros productos de tu compra»
+
+
+class EnvioDeSeguimientoSchema(Schema):
+    numero = fields.Int()
+    etapa = fields.Str()
+    aviso = fields.Str(allow_none=True)
+    titulo = fields.Str()
+    transportadora = fields.Str(allow_none=True)
+    guia = fields.Str(allow_none=True)
+    url_rastreo = fields.Str(data_key="urlRastreo", allow_none=True)
+    actualizado_en = fields.Str(data_key="actualizadoEn", allow_none=True)
+
+
+class SeguimientoSchema(Schema):
+    etapa = fields.Str()
+    aviso = fields.Str(allow_none=True)
+    titulo = fields.Str()
+    detalle = fields.Str()
+    pasos = fields.List(fields.Nested(PasoDeSeguimientoSchema))
+    nombre = fields.Str(allow_none=True)
+    fecha_compra = fields.Str(data_key="fechaCompra", allow_none=True)
+    canton = fields.Str(allow_none=True)
+    provincia = fields.Str(allow_none=True)
+    productos = fields.List(fields.Nested(ProductoDeSeguimientoSchema))
+    total = fields.Str(allow_none=True)
+    metodo_pago = fields.Str(data_key="metodoPago", allow_none=True)
+    pagar_al_recibir = fields.Str(data_key="pagarAlRecibir", allow_none=True)
+    envios = fields.List(fields.Nested(EnvioDeSeguimientoSchema))
+
+
+seguimiento_schema = SeguimientoSchema()

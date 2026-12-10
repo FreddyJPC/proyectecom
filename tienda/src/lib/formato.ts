@@ -20,6 +20,20 @@ export function fechaCorta(iso: string): string {
   }).format(fecha)
 }
 
+/** "2026-12-15T15:30:00+00:00" → "15 de diciembre, 10:30" (hora de Ecuador). */
+export function fechaYHora(iso: string): string {
+  const fecha = new Date(iso)
+  if (Number.isNaN(fecha.getTime())) return ''
+  const dia = fechaCorta(iso)
+  const hora = new Intl.DateTimeFormat('es-EC', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'America/Guayaquil',
+  }).format(fecha)
+  return `${dia}, ${hora}`
+}
+
 /**
  * Métodos de pago que se muestran al cliente. Solo los que existen de verdad:
  * la tienda NUNCA cobra con tarjeta, así que cualquier otro valor se ignora.

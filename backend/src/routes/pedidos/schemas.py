@@ -135,6 +135,7 @@ class PedidoDetalleSchema(Schema):
     aviso_agencia_en = fields.Str(data_key="avisoAgenciaEn", allow_none=True)
     aviso_agencia_detalle = fields.Str(data_key="avisoAgenciaDetalle", allow_none=True)
     venta_entregada_en = fields.Str(data_key="ventaEntregadaEn", allow_none=True)
+    enlace_seguimiento = fields.Str(data_key="enlaceSeguimiento", allow_none=True)
     pedidos_de_la_venta = fields.List(fields.Nested(PedidoDeLaVentaSchema), data_key="pedidosDeLaVenta")
     costo_logistico_real = fields.Str(data_key="costoLogisticoReal", allow_none=True)
     costo_logistico_estimado = fields.Str(data_key="costoLogisticoEstimado", allow_none=True)

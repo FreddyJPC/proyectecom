@@ -159,12 +159,16 @@ export default async function Portada() {
           <div className="mt-5">
             <Preguntas preguntas={PREGUNTAS} />
           </div>
-          <p className="mt-4 text-sm text-suave">
-            ¿Tienes otra duda?{' '}
-            <Link href="/devoluciones" className="font-medium text-tinta underline underline-offset-2">
-              Lee cómo funcionan los cambios y devoluciones
+          <p className="mt-4 text-sm leading-relaxed text-suave">
+            ¿Tienes otra duda? Mira{' '}
+            <Link href="/ayuda" className="font-medium text-tinta underline underline-offset-2">
+              todas las preguntas de ayuda
             </Link>{' '}
-            o escríbenos por WhatsApp.
+            o escríbenos por WhatsApp. ¿Ya hiciste tu pedido?{' '}
+            <Link href="/seguimiento" className="font-medium text-tinta underline underline-offset-2">
+              Síguelo aquí
+            </Link>
+            .
           </p>
         </section>
       </div>

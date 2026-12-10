@@ -115,6 +115,29 @@ class AnuncioRepository:
                 )
                 return _filas(cur)
 
+    @staticmethod
+    def llegada_desde_la_web(conversacion_id: int) -> Optional[Dict[str, Any]]:
+        """Si el cliente escribió desde la tienda web (origen `tienda_web`, F1/F3): `{"producto_nombre"}` del último producto
+        que vio en la web (o None si no se sabe). None si la conversación no viene de la web."""
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    select p.nombre as producto_nombre
+                      from conversaciones c
+                      left join lateral (
+                          select l.web_producto_sku from leads l
+                           where l.conversacion_id = c.id and l.web_producto_sku is not null
+                           order by l.id desc limit 1
+                      ) w on true
+                      left join productos_bot p on p.sku = w.web_producto_sku
+                     where c.id = %s and c.origen = 'tienda_web'
+                    """,
+                    (conversacion_id,),
+                )
+                filas = _filas(cur)
+                return filas[0] if filas else None
+
     # ------------------------------------------------------------------ vínculo anuncio -> producto
 
     @staticmethod
@@ -224,11 +247,13 @@ class AnuncioRepository:
 
     @staticmethod
     def resumen_por_origen(desde: Optional[datetime]) -> Dict[str, Any]:
-        """Anuncio frente a directo: cuántas conversaciones nuevas y cuántas ventas (y cuánto dinero) trajo cada origen.
+        """Anuncio, tienda web y directo: cuántas conversaciones nuevas y cuántas ventas (y cuánto dinero) trajo cada origen.
 
-        «Anuncio» = conversaciones que llegaron por un anuncio en el periodo; «Directo» = conversaciones creadas en el
-        periodo que nunca llegaron por un anuncio. Las ventas se separan por el origen que tenía la conversación al
-        cerrarse (`ventas.origen`: «anuncio» es anuncio; cualquier otro valor cuenta como directo). No cuenta las canceladas."""
+        «Anuncio» = conversaciones que llegaron por un anuncio en el periodo; «Tienda web» = conversaciones creadas en el
+        periodo cuyo cliente escribió desde azoshopec.com (origen `tienda_web`, fase F3) y nunca por un anuncio;
+        «Directo» = las demás conversaciones creadas en el periodo que nunca llegaron por un anuncio. Las ventas se separan
+        por el origen que tenía la conversación al cerrarse (`ventas.origen`: «anuncio», «tienda_web»; cualquier otro valor
+        cuenta como directo). No cuenta las canceladas."""
         with get_connection() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -238,7 +263,12 @@ class AnuncioRepository:
                           where %(desde)s::timestamptz is null or creado_en >= %(desde)s) as conv_anuncio,
                         (select count(*) from conversaciones c
                           where (%(desde)s::timestamptz is null or c.creada_en >= %(desde)s)
+                            and c.origen is distinct from 'tienda_web'
                             and not exists (select 1 from conversacion_anuncios a where a.conversacion_id = c.id)) as conv_directo,
+                        (select count(*) from conversaciones c
+                          where (%(desde)s::timestamptz is null or c.creada_en >= %(desde)s)
+                            and c.origen = 'tienda_web'
+                            and not exists (select 1 from conversacion_anuncios a where a.conversacion_id = c.id)) as conv_tienda_web,
                         (select count(*) from conversacion_anuncios
                           where %(desde)s::timestamptz is null or creado_en >= %(desde)s) as llegadas,
                         (select count(distinct id_anuncio) from conversacion_anuncios
@@ -252,17 +282,22 @@ class AnuncioRepository:
                 base = _fila(cur)
                 cur.execute(
                     """
-                    select (origen = 'anuncio') as es_anuncio,
+                    select case when origen in ('anuncio', 'tienda_web') then origen else 'directo' end as grupo,
                            count(*) as ventas,
                            coalesce(sum(total), 0) as ingresos,
                            coalesce(sum(total - costo_productos - coalesce(costo_envio_negocio, 0))
                                     filter (where costo_productos is not null), 0) as ganancia
                     from ventas
                     where estado <> 'cancelada' and (%(desde)s::timestamptz is null or cerrada_en >= %(desde)s)
-                    group by (origen = 'anuncio')
+                    group by 1
                     """,
                     {"desde": desde},
                 )
-                ventas = {bool(f["es_anuncio"]): f for f in _filas(cur)}
+                ventas = {f.pop("grupo"): f for f in _filas(cur)}
         vacio = {"ventas": 0, "ingresos": 0, "ganancia": 0}
-        return {"base": base, "ventas_anuncio": ventas.get(True, vacio), "ventas_directo": ventas.get(False, vacio)}
+        return {
+            "base": base,
+            "ventas_anuncio": ventas.get("anuncio", vacio),
+            "ventas_directo": ventas.get("directo", vacio),
+            "ventas_tienda_web": ventas.get("tienda_web", vacio),
+        }

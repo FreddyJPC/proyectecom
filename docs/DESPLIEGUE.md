@@ -115,13 +115,21 @@ estado del backend (barra del dashboard) aparezca conectado.
 
 ### 2.1 Tienda pública en Vercel (`tienda/`, ADR-020 F2)
 
+> **Hecho el 2026-12-10 (`PROGRESS.md` 0.0.191), pasos 1 a 4 y el secreto del 5:** proyecto `azoshop-tienda`
+> (`prj_H1ZXFYCXAyA9JK3H2f1cvJL8tTdS`), `https://azoshop-tienda.vercel.app`. El «Skip deployments» se hizo con el
+> *Ignored Build Step* `git diff --quiet HEAD^ HEAD -- .` (sale 0 = no construir si `tienda/` no cambió). El proyecto
+> nació con *Vercel Authentication* «todo menos dominios propios»: la `.vercel.app` pide la cuenta de Vercel, y por
+> eso `TIENDA_WEB_REVALIDAR_URL` se deja para el paso 6 (el aviso a la `.vercel.app` sería rechazado). Falta el paso 6.
+
 1. Vercel → **Add New → Project** → importa `proyectecom` otra vez (es un proyecto aparte del panel).
 2. **Root Directory:** `tienda`. Framework: Next.js. Activar «Skip deployments when there are no changes to the root directory».
 3. **Environment Variables** (ver `tienda/.env.example`): `TIENDA_WEB_REVALIDAR_SECRETO` (al menos 16 caracteres, el mismo valor
    que en Railway). `PUBLICO_API_URL` solo si la API no está en `https://api.azoshopec.com`.
 4. Deploy y revisar la URL `*.vercel.app` (portada, catálogo, una ficha, ofertas, «Pedir por WhatsApp»).
 5. En Railway: `TIENDA_WEB_REVALIDAR_URL` = `https://<dominio de la tienda>/api/revalidar` y el mismo secreto. Prueba: cambiar un
-   precio en el panel y ver la ficha actualizada al recargar.
+   precio en el panel y ver la ficha actualizada al recargar. En el mismo paso, `TIENDA_WEB_URL` = `https://<dominio de la tienda>`
+   (F3, entrada 0.0.192): con ella el panel ofrece el enlace «Seguir mi pedido» de cada venta. Prueba: abrir un pedido en el panel,
+   «Copiar enlace» y abrirlo en el celular.
 6. **Dominio** (`azoshopec.com` y `www`): se mueve del proyecto viejo al nuevo **solo con el OK de Freddy** y con productos
    publicados. El proyecto viejo (`azo-shop-front-end`) queda como vuelta atrás. Después, actualizar `TIENDA_WEB_REVALIDAR_URL`.
 

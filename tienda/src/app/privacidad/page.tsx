@@ -58,6 +58,9 @@ export default function Privacidad() {
         <Lista>
           <li>Atender tus consultas y registrar tu pedido.</li>
           <li>Confirmar la venta, coordinar el envío y la entrega, y cobrar al recibir cuando aplique.</li>
+          <li>
+            Mostrarte en qué va tu pedido en un enlace privado de seguimiento (ver apartado 8).
+          </li>
           <li>Emitir facturas y cumplir obligaciones tributarias y contables.</li>
           <li>Darte soporte antes y después de la compra (cambios, reclamos, novedades de tu envío).</li>
           <li>Proteger la tienda frente a fraudes y abusos.</li>
@@ -146,6 +149,12 @@ export default function Privacidad() {
           Usamos conexiones cifradas (HTTPS), acceso restringido al panel de gestión con inicio de sesión y verificación
           de la autenticidad de los mensajes que recibimos de WhatsApp. Ningún sistema es infalible, pero trabajamos para
           reducir los riesgos y te avisaremos si ocurre una brecha que te afecte, según la ley.
+        </p>
+        <p>
+          <strong>Enlace de seguimiento:</strong> cada pedido tiene su propio enlace con un código al azar que no se puede
+          adivinar. Solo muestra el estado del envío, la transportadora y el número de guía, los productos, el total, tu
+          cantón y tu primer nombre; nunca tu dirección, tu teléfono ni tu cédula. Los buscadores no lo indexan y deja de
+          funcionar un tiempo después de la entrega. No lo compartas en redes.
         </p>
       </Apartado>
 

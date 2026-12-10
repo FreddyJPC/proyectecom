@@ -268,3 +268,36 @@ class TestResumenPorOrigen:
         despues = AnuncioRepository.resumen_por_origen(None)["base"]
 
         assert despues["conv_directo"] == base["conv_directo"]  # la conversación nueva no se suma a «directo»
+
+    def test_la_tienda_web_va_aparte_de_directo(self):
+        """F3: quien escribió desde azoshopec.com ya no se mezcla con «directo», ni en clientes ni en ventas."""
+        base = AnuncioRepository.resumen_por_origen(None)
+        ConversacionRepository.crear(id_externo=T2)  # directo
+        ConversacionRepository.crear(id_externo=T3, origen="tienda_web")
+        _venta(T3, None, origen="tienda_web", total="45.00", costo="20.00")
+        _venta(T2, None, origen="directo", total="30.00", costo="18.00")
+
+        despues = AnuncioRepository.resumen_por_origen(None)
+
+        assert despues["base"]["conv_directo"] - base["base"]["conv_directo"] == 1
+        assert despues["base"]["conv_tienda_web"] - base["base"]["conv_tienda_web"] == 1
+        assert despues["ventas_tienda_web"]["ventas"] - base["ventas_tienda_web"]["ventas"] == 1
+        assert despues["ventas_tienda_web"]["ingresos"] - base["ventas_tienda_web"]["ingresos"] == Decimal("45.00")
+        assert despues["ventas_tienda_web"]["ganancia"] - base["ventas_tienda_web"]["ganancia"] == Decimal("25.00")
+        assert despues["ventas_directo"]["ingresos"] - base["ventas_directo"]["ingresos"] == Decimal("30.00")
+
+
+class TestLlegadaDesdeLaWeb:
+    def test_solo_si_el_origen_es_la_tienda_web_y_con_el_producto_que_vio(self):
+        directo = ConversacionRepository.crear(id_externo=T1)
+        web = ConversacionRepository.crear(id_externo=T2, origen="tienda_web")
+        sku = _producto()
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "insert into leads (conversacion_id, contacto_id, web_producto_sku) values (%s, %s, %s)",
+                    (web["id"], web["contacto_id"], sku),
+                )
+
+        assert AnuncioRepository.llegada_desde_la_web(directo["id"]) is None
+        assert AnuncioRepository.llegada_desde_la_web(web["id"]) == {"producto_nombre": "TEST-ANUNCIOS Zapatos"}

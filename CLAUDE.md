@@ -15,7 +15,7 @@ Rocketfy). Piezas en un **monorepo** (ADR-008):
 |---|---|---|
 | `backend/` | API Flask + webhooks + jobs + bot Victoria (Claude) | Railway |
 | `frontend/` | Dashboard Next.js (pedidos, incidencias, catálogo, métricas, conversaciones) | Vercel |
-| `tienda/` | Tienda pública azoshopec.com (Next.js, solo lee `/publico/*`; ADR-020 F2) | Vercel (proyecto aparte, aún sin crear) |
+| `tienda/` | Tienda pública azoshopec.com (Next.js, solo lee `/publico/*`; ADR-020 F2) | Vercel `azoshop-tienda` (proyecto aparte; sin dominio hasta el cambio, #107) |
 | `docs/`, `docs_para_claude/` | Documentación del proveedor y del proyecto | — |
 
 Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
@@ -262,6 +262,15 @@ posible y rotarlos.
   se protege con su propio login de Supabase.
   Rediseño de UI (PR #2) **en producción** desde 2026-10-30; despliegue anterior
   `dpl_CnBrKTfkEWvBhHVukppr2T11cxnz` disponible para volver atrás.
+- Vercel: `azoshop-tienda` (`prj_H1ZXFYCXAyA9JK3H2f1cvJL8tTdS`, *Root Directory* `tienda`) **en producción sin
+  dominio** desde 2026-12-10 (0.0.191): `https://azoshop-tienda.vercel.app`, con *Vercel Authentication* (solo la
+  abre la cuenta de Vercel de Freddy; los dominios propios quedan públicos). Solo se reconstruye si cambia
+  `tienda/` (*Ignored Build Step*). El proxy de la sesión no deja entrar a `*.vercel.app`: revisar con
+  `web_fetch_vercel_url`. `TIENDA_WEB_REVALIDAR_SECRETO` ya está en Vercel y Railway; la URL del aviso se
+  pone al cambiar el dominio, junto con `TIENDA_WEB_URL` (F3: el enlace «Seguir mi pedido» del panel).
+- «Seguir mi pedido» (F3, migración 044): cada venta tiene `ventas.codigo_seguimiento` (al azar, único) y
+  `GET /publico/seguimiento/<código>` arma lo que ve el cliente con lista blanca en
+  `routes/publico/seguimiento.py` (nunca dirección, teléfono, cédula ni costos; `private, no-store`).
 - Dominio `azoshopec.com` (Spaceship, DNS básico): `www` y `@` son la tienda
   pública (Vercel, otro proyecto) y el correo se reenvía por Spaceship: **no
   tocar esos registros**. Para el panel: `app.azoshopec.com` → Vercel y

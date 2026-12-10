@@ -7,7 +7,7 @@ export const revalidate = 3600
 
 /** Mapa del sitio para Google: páginas fijas, categorías y cada producto publicado. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const fijas: MetadataRoute.Sitemap = ['', '/tienda', '/ofertas', '/devoluciones', '/terminos', '/privacidad'].map(
+  const fijas: MetadataRoute.Sitemap = ['', '/tienda', '/ofertas', '/ayuda', '/seguimiento', '/devoluciones', '/terminos', '/privacidad'].map(
     (ruta) => ({ url: `${NEGOCIO.dominio}${ruta}` }),
   )
   let mapa: Awaited<ReturnType<typeof leerMapa>> = { productos: [], categorias: [] }

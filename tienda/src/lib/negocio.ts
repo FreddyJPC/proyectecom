@@ -32,6 +32,9 @@ export function enlaceWhatsapp(mensaje?: string): string {
 /** El mensaje general (sin producto) de los botones de ayuda. */
 export const MENSAJE_GENERAL = 'Hola, vengo de la tienda web y tengo una consulta.'
 
+/** Para pedir el enlace de seguimiento o preguntar por un pedido ya hecho. */
+export const MENSAJE_ESTADO_PEDIDO = 'Hola, quiero saber el estado de mi pedido.'
+
 /**
  * Mensaje para pedir una oferta. Lleva la referencia web del primer producto
  * para que el bot sepa de qué le hablan (el backend la reconoce en cualquier

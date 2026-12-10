@@ -166,3 +166,55 @@ class PublicoRepository:
                 )
                 productos = _filas(cur)
         return {"productos": productos, "categorias": [{"slug": c["slug"]} for c in PublicoRepository.categorias()]}
+
+    # ------------------------------------------------------------------ «Seguir mi pedido» (fase F3)
+    @staticmethod
+    def venta_por_codigo(codigo: str) -> Optional[Dict[str, Any]]:
+        """La venta de ese enlace de seguimiento, con sus productos, sus pedidos de Rocketfy y los avisos de cada pedido.
+        Solo se leen las columnas que necesita `seguimiento.py`: nunca la dirección, el teléfono, la cédula ni los costos."""
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    select v.id, v.lead_id, v.estado, v.metodo_pago, v.cliente_nombre, v.canton, v.provincia, v.total,
+                           v.id_pedido_local, v.cerrada_en, v.gestionada_en, v.cobrada_en, v.cancelada_en, v.entregada_en,
+                           pr.cierre as proveedor_cierre
+                      from ventas v left join proveedores pr on pr.id = v.proveedor_id
+                     where v.codigo_seguimiento = %s
+                    """,
+                    (codigo,),
+                )
+                filas = _filas(cur)
+                if not filas:
+                    return None
+                venta = filas[0]
+                cur.execute(
+                    "select producto_sku, producto_nombre, variante, cantidad from ventas_lineas where venta_id = %s order by id",
+                    (venta["id"],),
+                )
+                lineas = _filas(cur)
+                cur.execute(
+                    """
+                    select id_local, id_rocketfy, status_id_rocketfy from pedidos
+                     where lead_id = %s or id_local = %s
+                     order by creado_en, id_local
+                    """,
+                    (venta["lead_id"], venta["id_pedido_local"]),
+                )
+                pedidos = _filas(cur)
+                ids = [p["id_rocketfy"] for p in pedidos if p.get("id_rocketfy") is not None]
+                eventos: Dict[int, List[Dict[str, Any]]] = {}
+                if ids:
+                    # Del aviso del webhook solo se sacan la guía, el enlace de rastreo y la transportadora.
+                    cur.execute(
+                        """
+                        select id_rocketfy, status_id, event_date, recibido_en,
+                               payload->>'tracking_code' as tracking_code, payload->>'tracking_url' as tracking_url,
+                               payload->>'shipping_company' as shipping_company
+                          from webhook_events where id_rocketfy = any(%s)
+                        """,
+                        (ids,),
+                    )
+                    for evento in _filas(cur):
+                        eventos.setdefault(evento.pop("id_rocketfy"), []).append(evento)
+        return {"venta": venta, "lineas": lineas, "pedidos": pedidos, "eventos": eventos}

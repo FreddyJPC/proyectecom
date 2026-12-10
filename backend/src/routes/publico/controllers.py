@@ -1,16 +1,20 @@
 """
 Rutas de la API pública: `GET /publico/*`, SIN login (las lee la tienda web). Solo lectura: no hay ninguna ruta que
 escriba. La excepción al login está en `src/app.py` (`_RUTA_PUBLICA`).
+
+`/seguimiento/<código>` (F3) es la única con datos de un cliente: responde `private, no-store` (ninguna caché compartida la
+guarda) y `noindex` (ningún buscador la indexa).
 """
 from flask import jsonify, request
 
 from . import publico_bp
-from .schemas import catalogo_schema, categorias_schema, ficha_schema, mapa_schema, ofertas_schema
+from .schemas import catalogo_schema, categorias_schema, ficha_schema, mapa_schema, ofertas_schema, seguimiento_schema
 from .servicio import (
     CACHE_SEGUNDOS,
     POR_PAGINA_DEFECTO,
     ConsultaInvalida,
     DemasiadasConsultas,
+    PedidoNoEncontrado,
     ProductoNoPublicado,
     PublicoServicio,
 )
@@ -58,6 +62,13 @@ def _no_publicado(exc):
     return _responder({"error": "Producto no encontrado."}, 404)
 
 
+@publico_bp.errorhandler(PedidoNoEncontrado)
+def _pedido_no_encontrado(exc):
+    respuesta = _responder({"error": "No encontramos ese pedido o el enlace ya venció."}, 404)
+    respuesta.headers["X-Robots-Tag"] = "noindex"
+    return respuesta
+
+
 @publico_bp.get("/catalogo")
 def catalogo():
     datos = _servicio().catalogo(
@@ -88,3 +99,11 @@ def ofertas():
 @publico_bp.get("/mapa")
 def mapa_del_sitio():
     return _responder(mapa_schema.dump(_servicio().mapa_del_sitio()))
+
+
+@publico_bp.get("/seguimiento/<codigo>")
+def seguimiento(codigo: str):
+    respuesta = _responder(seguimiento_schema.dump(_servicio().seguimiento(codigo)))
+    respuesta.headers["Cache-Control"] = "private, no-store"
+    respuesta.headers["X-Robots-Tag"] = "noindex"
+    return respuesta

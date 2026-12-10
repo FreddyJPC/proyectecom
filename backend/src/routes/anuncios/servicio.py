@@ -27,6 +27,7 @@ _LARGO_NOMBRE = 120
 PERIODOS_VALIDOS_DIAS = (7, 30, 90)
 
 TEXTO_DIRECTO = "Escribió directo (sin anuncio)"
+TEXTO_TIENDA_WEB = "Escribió desde la tienda web (azoshopec.com)"
 
 
 def validar_id_anuncio(id_anuncio: str) -> str:
@@ -78,7 +79,7 @@ class AnuncioServicio:
             logger.exception("No se pudo leer el origen de la conversación %s", conversacion_id)
             return ""
         if not llegadas:
-            return TEXTO_DIRECTO
+            return self._texto_sin_anuncio(conversacion_id)
         ultima = llegadas[0]
         partes = ["Viene de un anuncio"]
         if ultima.get("titulo"):
@@ -88,6 +89,18 @@ class AnuncioServicio:
         if len(llegadas) > 1:
             partes.append(f"· llegó {len(llegadas)} veces por anuncio")
         return " ".join(partes)
+
+    def _texto_sin_anuncio(self, conversacion_id: int) -> str:
+        """«Directo» o, si el cliente escribió desde la tienda web, de dónde y qué producto estaba viendo (F3)."""
+        try:
+            web = self._repo.llegada_desde_la_web(conversacion_id)
+        except Exception:
+            logger.exception("No se pudo leer si la conversación %s viene de la tienda web", conversacion_id)
+            return TEXTO_DIRECTO
+        if web is None:
+            return TEXTO_DIRECTO
+        nombre = (web.get("producto_nombre") or "").strip()
+        return f"{TEXTO_TIENDA_WEB} · vio «{nombre}»" if nombre else TEXTO_TIENDA_WEB
 
     def origen_de_conversacion(self, conversacion: Dict[str, Any], mensajes: List[Dict[str, Any]], ahora: Optional[datetime] = None) -> Dict[str, Any]:
         """Todo lo que la pantalla de una conversación necesita saber del origen: el anuncio, su producto, el historial de
@@ -142,6 +155,7 @@ class AnuncioServicio:
         return {
             "anuncio": {"conversaciones": int(base.get("conv_anuncio") or 0), **crudo["ventas_anuncio"]},
             "directo": {"conversaciones": int(base.get("conv_directo") or 0), **crudo["ventas_directo"]},
+            "tienda_web": {"conversaciones": int(base.get("conv_tienda_web") or 0), **crudo["ventas_tienda_web"]},
             "llegadas": int(base.get("llegadas") or 0),
             "anuncios_activos": int(base.get("anuncios_activos") or 0),
             "anuncios_sin_vincular": int(base.get("sin_vincular") or 0),

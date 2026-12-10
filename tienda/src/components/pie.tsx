@@ -25,6 +25,8 @@ export function Pie() {
           <ul className="mt-2 space-y-1">
             <li><Link className="inline-block py-1 text-suave hover:text-tinta hover:underline" href="/tienda">Productos</Link></li>
             <li><Link className="inline-block py-1 text-suave hover:text-tinta hover:underline" href="/ofertas">Ofertas</Link></li>
+            <li><Link className="inline-block py-1 text-suave hover:text-tinta hover:underline" href="/seguimiento">Sigue tu pedido</Link></li>
+            <li><Link className="inline-block py-1 text-suave hover:text-tinta hover:underline" href="/ayuda">Ayuda</Link></li>
             <li><Link className="inline-block py-1 text-suave hover:text-tinta hover:underline" href="/devoluciones">Cambios y devoluciones</Link></li>
             <li><Link className="inline-block py-1 text-suave hover:text-tinta hover:underline" href="/terminos">Términos y condiciones</Link></li>
             <li><Link className="inline-block py-1 text-suave hover:text-tinta hover:underline" href="/privacidad">Política de privacidad</Link></li>

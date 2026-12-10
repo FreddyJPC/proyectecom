@@ -12,6 +12,7 @@ Tres reglas:
    demasiadas consultas nuevas en un minuto, se responde «intenta en un momento» en vez de cargar la base.
 """
 import logging
+import re
 import threading
 import time
 from collections import deque
@@ -26,6 +27,7 @@ from src.routes.productos_bot.verificacion import metodos_de_pago
 from src.routes.ventas.origen import controla_su_stock, es_de_cierre_manual
 
 from .repository import ORDENES, PublicoRepository
+from .seguimiento import armar_seguimiento, vencido
 from .slug import es_slug_valido, mensaje_whatsapp
 
 logger = logging.getLogger(__name__)
@@ -36,10 +38,19 @@ POR_PAGINA_DEFECTO = 24
 MAX_POR_PAGINA = 48
 MAX_PAGINA = 500
 MAX_TEXTO_BUSQUEDA = 60
+# «Seguir mi pedido» (F3): su propia memoria corta y su propio tope, para que nadie pueda llenar la del catálogo probando
+# códigos ni al revés. El estado de un envío no cambia cada segundo: medio minuto de memoria basta.
+SEGUNDOS_SEGUIMIENTO = 30
+MAX_SEGUIMIENTOS_NUEVOS_POR_MINUTO = 60
+PATRON_CODIGO_SEGUIMIENTO = re.compile(r"^[a-z0-9]{16,40}$")
 
 
 class ProductoNoPublicado(Exception):
     """No existe, o no está a la vista en la web (interruptor apagado, borrador, pausado o archivado)."""
+
+
+class PedidoNoEncontrado(Exception):
+    """Ese enlace de seguimiento no existe o ya venció. Se responde igual en los dos casos."""
 
 
 class ConsultaInvalida(ValueError):
@@ -91,6 +102,7 @@ class MemoriaPublica:
 
 
 memoria_publica = MemoriaPublica()
+memoria_seguimiento = MemoriaPublica(segundos=SEGUNDOS_SEGUIMIENTO, tope_por_minuto=MAX_SEGUIMIENTOS_NUEVOS_POR_MINUTO)
 
 
 # ---------------------------------------------------------------------------
@@ -130,10 +142,19 @@ def _foto_principal(imagenes: List[Dict[str, Any]]) -> Optional[str]:
 
 
 class PublicoServicio:
-    def __init__(self, repo: Optional[PublicoRepository] = None, precios: Optional[PreciosRepository] = None, memoria=None):
+    def __init__(
+        self,
+        repo: Optional[PublicoRepository] = None,
+        precios: Optional[PreciosRepository] = None,
+        memoria=None,
+        memoria_de_seguimiento=None,
+        reloj: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+    ):
         self._repo = repo or PublicoRepository()
         self._precios = precios or PreciosRepository()
         self._memoria = memoria or memoria_publica
+        self._memoria_seguimiento = memoria_de_seguimiento or memoria_seguimiento
+        self._reloj = reloj
 
     # ------------------------------------------------------------------ precios
     def _transferencia_negocio(self) -> tuple:
@@ -332,3 +353,21 @@ class PublicoServicio:
             }
 
         return self._memoria.obtener("mapa", calcular)
+
+    # ------------------------------------------------------------------ «Seguir mi pedido» (fase F3)
+    def seguimiento(self, codigo: str) -> Dict[str, Any]:
+        """El estado de un pedido por su enlace privado. Un código con forma inválida ni siquiera llega a la base."""
+        codigo = (codigo or "").strip().lower()
+        if not PATRON_CODIGO_SEGUIMIENTO.match(codigo):
+            raise PedidoNoEncontrado()
+
+        def calcular():
+            datos = self._repo.venta_por_codigo(codigo)
+            if datos is None or vencido(datos["venta"], self._reloj()):
+                return None
+            return armar_seguimiento(datos["venta"], datos["lineas"], datos["pedidos"], datos["eventos"])
+
+        resultado = self._memoria_seguimiento.obtener(f"seguimiento|{codigo}", calcular)
+        if resultado is None:
+            raise PedidoNoEncontrado()
+        return resultado

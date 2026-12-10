@@ -61,6 +61,16 @@ const config: NextConfig = {
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
         ],
       },
+      {
+        // «Sigue tu pedido» (F3): el enlace de cada cliente es privado. Al abrir el rastreo de la transportadora no se
+        // le pasa la dirección de la página (no-referrer) y ningún buscador la indexa. Va DESPUÉS de la regla general
+        // para que su Referrer-Policy la reemplace.
+        source: '/seguimiento/:codigo',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
     ]
   },
 }

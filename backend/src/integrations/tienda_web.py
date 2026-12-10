@@ -7,7 +7,7 @@ que se ve en la web (un producto, su foto, una categoría, una oferta), el backe
 `POST <TIENDA_WEB_REVALIDAR_URL>` y la clave `TIENDA_WEB_REVALIDAR_SECRETO`, y la tienda regenera sus páginas. Como
 respaldo, la tienda también se regenera sola cada pocos minutos: si el aviso falla, el cambio igual llega.
 
-- Sin las dos variables (hoy: la tienda nueva todavía no existe) no hace nada.
+- Sin las dos variables no hace nada. Hoy solo está el secreto: la URL se pone al cambiar el dominio de la tienda (#107).
 - Nunca frena ni rompe la petición que lo dispara: se envía en un hilo aparte, con tiempo límite, y un error solo queda
   en el log.
 - Varios cambios seguidos (guardar varios campos de una ficha, subir tres fotos) se juntan en UN aviso: el primero lo
@@ -15,6 +15,7 @@ respaldo, la tienda también se regenera sola cada pocos minutos: si el aviso fa
 """
 import logging
 import os
+import re
 import threading
 from typing import Callable, Optional
 
@@ -82,6 +83,24 @@ def avisar_cambio_en_catalogo(programar: Callable[[Callable[[], None]], None] = 
 
     programar(_tarea)
     return True
+
+
+# ---------------------------------------------------------------------------
+# Enlace «Seguir mi pedido» (fase F3)
+# ---------------------------------------------------------------------------
+VARIABLE_URL_TIENDA = "TIENDA_WEB_URL"
+_PATRON_CODIGO = re.compile(r"^[a-z0-9]{16,40}$")
+
+
+def enlace_de_seguimiento(codigo: Optional[str]) -> Optional[str]:
+    """El enlace privado que el dueño le manda al cliente para ver su pedido: `<TIENDA_WEB_URL>/seguimiento/<código>`.
+
+    None mientras `TIENDA_WEB_URL` no esté puesta (o no empiece con https://): así el panel no ofrece un enlace que el cliente
+    no podría abrir. Se pone al cambiar el dominio de la tienda (#107), junto con `TIENDA_WEB_REVALIDAR_URL`."""
+    base = (os.getenv(VARIABLE_URL_TIENDA) or "").strip().rstrip("/")
+    if not base.startswith("https://") or not codigo or not _PATRON_CODIGO.match(codigo):
+        return None
+    return f"{base}/seguimiento/{codigo}"
 
 
 def reiniciar() -> None:
