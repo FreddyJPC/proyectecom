@@ -11,7 +11,7 @@ import { CANALES } from "@/lib/canales";
 import { ETAPAS_LEAD } from "@/lib/leads";
 
 const ETAPAS: Record<string, string> = { todas: "Todas", ...ETAPAS_LEAD };
-const ORIGENES: Record<string, string> = { todos: "Todos", anuncio: "Anuncio", directo: "Directo", web_formulario: "Formulario web" };
+const ORIGENES: Record<string, string> = { todos: "Todos", anuncio: "Anuncio", directo: "Directo", tienda_web: "Tienda web", web_formulario: "Formulario web" };
 const CANALES_FILTRO: Record<string, string> = { todos: "Todos", ...CANALES };
 const SILENCIO: Record<string, string> = { "0": "Cualquiera", "2": "2 días o más", "5": "5 días o más", "14": "14 días o más" };
 

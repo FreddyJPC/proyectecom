@@ -554,7 +554,9 @@ const fichaBase = (sku, nombre, estado, precio, costo, sugerido, stock, extra = 
   creadoEn: ago(9000), actualizadoEn: ago(60), historial: [],
   // ADR-012: de dónde viene el producto, cómo se envía y sus fotos. Un producto de Rocketfy trae el envío en el precio.
   id: ++siguienteIdProducto, proveedor: "rocketfy", proveedorNombre: "Rocketfy", categoriaId: null, categoria: null, costoPropio: null, controlaStock: true,
-  envioIncluido: true, costoFleteEstimado: null, entregas: [], imagenes: [], ...extra,
+  envioIncluido: true, costoFleteEstimado: null, entregas: [], imagenes: [],
+  // Tienda web (fase F1, migración 043): apagada por defecto.
+  webPublicado: false, webSlug: null, webDestacado: false, webOrden: null, ...extra,
 });
 let siguienteIdProducto = 100;
 const productosBot = [
@@ -613,7 +615,8 @@ const zapatos = propio("PROP-0001", "Zapatos de cuero", "activo", "45.00", "28.0
   descripcion: "Zapatos de cuero genuino, hechos a mano en Cuenca. Suela antideslizante y plantilla acolchada.", tiempoEntrega: "1 a 2 días en Cuenca; 3 a 5 días al resto del país",
   variantes: "Talla 38 al 43; negro y café", preguntasFrecuentes: "¿Son de cuero real? Sí, 100 % cuero.", categoriaId: 1, envioIncluido: false, costoFleteEstimado: null,
   publicadoEn: ago(1200), publicadoPor: "freddy@azoshop.ec", actualizadoEn: ago(90), maxUnidadesPorPedido: 3,
-  historial: [{ accion: "publicado", usuario: "freddy@azoshop.ec", cambios: { estado: ["borrador", "activo"] }, creadoEn: ago(1200) }, { accion: "creado", usuario: "freddy@azoshop.ec", cambios: { desde: "propio" }, creadoEn: ago(1500) }],
+  webPublicado: true, webSlug: "zapatos-de-cuero", webDestacado: true, webOrden: 1,
+  historial: [{ accion: "web", usuario: "freddy@azoshop.ec", cambios: { web_publicado: [false, true], web_slug: [null, "zapatos-de-cuero"] }, creadoEn: ago(1100) }, { accion: "publicado", usuario: "freddy@azoshop.ec", cambios: { estado: ["borrador", "activo"] }, creadoEn: ago(1200) }, { accion: "creado", usuario: "freddy@azoshop.ec", cambios: { desde: "propio" }, creadoEn: ago(1500) }],
 });
 zapatos.categoria = nombreCategoria(1);
 zapatos.entregas = [
@@ -654,6 +657,7 @@ const resumenBot = (f) => ({
   pedidos30d: PEDIDOS_30D[f.sku] ?? 0, margenEnRiesgo: margenEnRiesgo(f), sku: f.sku, nombre: f.nombre, estado: f.estado, precio: f.precio, costoRocketfy: f.costoRocketfy, stockUltimo: f.stockUltimo,
   maxUnidadesPorPedido: f.maxUnidadesPorPedido, imagenUrl: f.imagenes[0]?.url ?? f.imagenUrl, publicadoEn: f.publicadoEn, actualizadoEn: f.actualizadoEn,
   proveedor: f.proveedor, proveedorNombre: f.proveedorNombre, categoria: f.categoria, controlaStock: f.controlaStock, envioIncluido: f.envioIncluido,
+  webPublicado: !!f.webPublicado,
 });
 function verificarBot(f) {
   const bloqueos = [], avisos = [];
@@ -1178,6 +1182,20 @@ function manejarProductosBot(req, res, p, q, send) {
       return send(detalleBot(f));
     }
     if (accion === "actualizar-rocketfy") { f.stockActualizadoEn = new Date().toISOString(); f.actualizadoEn = f.stockActualizadoEn; return send(detalleBot(f)); }
+    // Tienda web (fase F1): espejo reducido de ProductosBotService.guardar_web.
+    if (accion === "web" && req.method === "PUT") {
+      if (f.estado === "archivado") return send({ error: "Un producto archivado no se puede editar: restáuralo primero." }, 409);
+      let slug = (body.slug || "").trim().toLowerCase();
+      if (slug && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return send({ error: "Datos inválidos.", bloqueos: ["La dirección solo puede tener letras minúsculas sin tildes, números y guiones (por ejemplo: set-3-en-1)."] }, 422);
+      if (slug && productosBot.some((x) => x.sku !== f.sku && x.webSlug === slug)) return send({ error: "Datos inválidos.", bloqueos: ["Esa dirección ya la usa otro producto: elige otra."] }, 422);
+      if (!slug && body.publicado) slug = f.nombre.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "producto";
+      if (body.publicado && !f.imagenes.some((i) => i.tipo !== "video")) return send({ error: "Datos inválidos.", bloqueos: ["Sube al menos una foto a la ficha antes de mostrarlo en la tienda web."] }, 422);
+      const nuevos = { webPublicado: !!body.publicado, webSlug: slug || null, webDestacado: !!body.destacado, webOrden: body.orden ?? null };
+      const cambios = {};
+      for (const [k, v] of Object.entries(nuevos)) if (f[k] !== v) cambios[k.replace(/[A-Z]/g, (m) => "_" + m.toLowerCase())] = [f[k], v];
+      if (Object.keys(cambios).length) { Object.assign(f, nuevos); hist(f, "web", cambios); }
+      return send(detalleBot(f));
+    }
     const regla = ACCIONES_BOT[accion];
     if (!regla) return send({ error: "mock: acción no implementada " + accion }, 404);
     if (!regla[0].includes(f.estado)) return send({ error: `No se puede ${accion} un producto que está en estado '${f.estado}'.` }, 409);

@@ -1917,3 +1917,21 @@ envío y su logística (caso de Ivan: $21,26 en vez de $10,63). La app deduce la
 
 **Estimado y real.** Antes de vender solo se puede estimar. Después, el dueño puede copiar en el pedido lo que Rocketfy cobró de verdad
 («Coste logística»); la ganancia de la venta usa ese número. Así los reportes quedan con el costo real.
+
+## 67. La tienda web lee del panel: API pública, «slug», caché y aviso para actualizar (entrada 0.0.188, ADR-020)
+
+**API pública.** Una «API» es una puerta por la que otro programa pide datos. La del panel pide login; la nueva, `/publico/...`, no,
+porque la tienda la lee para cualquier visitante. Por eso es **solo de lectura** y responde con una **lista blanca**: cada campo que sale
+está escrito a mano en el código. Lo que no está en la lista (costos, proveedor, márgenes, notas) no puede salir aunque exista en la base.
+
+**Slug (la dirección del producto).** Es la parte final del enlace: en `azoshopec.com/p/set-3-en-1`, el slug es `set-3-en-1`. Solo lleva
+minúsculas sin tildes, números y guiones, para que funcione en cualquier navegador y se lea bien. Se arma sola desde el nombre y no
+cambia si después se cambia el nombre: si cambiara, los enlaces ya compartidos (en Facebook, en un chat) dejarían de funcionar.
+
+**Caché.** Guardar por un rato una respuesta ya calculada para no volver a pedirla a la base. El backend guarda cada consulta 60 segundos
+y la tienda (Vercel) también. Ventaja: muchas visitas casi no cargan la base ni a Victoria, que vive en el mismo servidor. Costo: un
+cambio puede tardar en verse. Para eso está el **aviso de actualización** («revalidar»): al guardar un producto, el backend borra su caché
+y le avisa a la tienda que vuelva a leer. Si el aviso falla, la caché se vence sola en pocos minutos.
+
+**La referencia en el mensaje.** El botón «Pedir por WhatsApp» escribe por el cliente «Hola, me interesa X (ref web: set-3-en-1)». Esa
+última parte es para el sistema: con ella sabe de qué producto viene y le pasa la ficha a Victoria, que no la menciona.

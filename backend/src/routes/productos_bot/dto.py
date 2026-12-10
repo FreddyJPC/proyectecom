@@ -41,6 +41,8 @@ class ProductoBotResumenDTO:
     categoria: Optional[str] = None
     controla_stock: bool = True
     envio_incluido: bool = True
+    # Fase F1: si se muestra en la tienda web.
+    web_publicado: bool = False
 
 
 @dataclass
@@ -89,6 +91,11 @@ class ProductoBotDetalleDTO:
     imagenes: List[dict] = field(default_factory=list)
     # Carpeta de las fotos de este producto en el bucket (`p<id>`): la app sube ahí.
     carpeta_fotos: str = ""
+    # Fase F1 de la tienda web (migración 043).
+    web_publicado: bool = False
+    web_slug: Optional[str] = None
+    web_destacado: bool = False
+    web_orden: Optional[int] = None
 
 
 @dataclass

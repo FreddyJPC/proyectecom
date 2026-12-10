@@ -275,6 +275,7 @@ class ProductoBotResumenSchema(Schema):
     categoria = fields.Str(allow_none=True)
     controla_stock = fields.Bool(data_key="controlaStock")
     envio_incluido = fields.Bool(data_key="envioIncluido")
+    web_publicado = fields.Bool(data_key="webPublicado")
 
 
 class EntregaSchema(Schema):
@@ -358,6 +359,22 @@ class ProductoBotDetalleSchema(Schema):
     entregas = fields.List(fields.Nested(EntregaSchema))
     imagenes = fields.List(fields.Nested(ImagenSchema))
     carpeta_fotos = fields.Str(data_key="carpetaFotos")
+    web_publicado = fields.Bool(data_key="webPublicado")
+    web_slug = fields.Str(data_key="webSlug", allow_none=True)
+    web_destacado = fields.Bool(data_key="webDestacado")
+    web_orden = fields.Int(data_key="webOrden", allow_none=True)
+
+
+class GuardarWebInputSchema(Schema):
+    """PUT .../web: lo que la tienda web necesita del producto (fase F1). `slug` vacío = se arma solo desde el nombre."""
+
+    class Meta:
+        unknown = EXCLUDE
+
+    publicado = fields.Bool(required=True)
+    slug = fields.Str(allow_none=True, validate=validate.Length(max=80))
+    destacado = fields.Bool()
+    orden = fields.Int(allow_none=True, validate=validate.Range(min=0, max=9999))
 
 
 class CamposContenidoSchema(Schema):
@@ -575,6 +592,7 @@ borrador_contenido_schema = BorradorContenidoSchema()
 uso_ia_schema = UsoIASchema()
 uso_pruebas_schema = UsoPruebasSchema()
 crear_propio_input_schema = CrearProductoPropioInputSchema()
+guardar_web_input_schema = GuardarWebInputSchema()
 guardar_entregas_input_schema = GuardarEntregasInputSchema()
 copiar_entregas_input_schema = CopiarEntregasInputSchema()
 entrega_schema = EntregaSchema()

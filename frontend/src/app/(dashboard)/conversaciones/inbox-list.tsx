@@ -35,6 +35,7 @@ const ORIGENES: Record<string, string> = {
   todos: "Todos los orígenes",
   directo: "Directo",
   anuncio: "Anuncio",
+  tienda_web: "Tienda web",
   web_formulario: "Formulario web",
 };
 

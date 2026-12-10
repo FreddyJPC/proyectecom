@@ -37,6 +37,7 @@ from src.routes.imagenes.logica import MAXIMO_POR_PRODUCTO, RutaDeImagenInvalida
 from src.routes.imagenes.repository import ImagenRepository, ImagenYaRegistradaError
 from src.routes.productos.exceptions import SkuNoExisteEnRocketfyError
 from src.routes.productos.repository import SkuMonitoreadoRepository
+from src.routes.publico.slug import es_slug_valido, slug_de
 from src.routes.ventas.origen import bodega_de, controla_su_stock, costo_logistico, costo_unitario, es_de_cierre_manual
 
 from .calculadora import envio_para_piso, ganancia_por_unidad, margen_en_riesgo, margen_pct, recomendar
@@ -58,6 +59,11 @@ from .exceptions import (
     TransicionInvalidaError,
 )
 from .repository import ACCION_SIMULACION_COMPLETA, COLUMNAS_SOLO_DE_PRODUCTO_PROPIO, ProductoBotGestionRepository
+
+# Fase F1 de la tienda web: los cambios de «Tienda web» van al historial con su propia acción, no como «editado»: no
+# tocan lo que dice Victoria, así que no deben pedir repetir la compra de prueba.
+ACCION_WEB = "web"
+_ESTADOS_VISIBLES_EN_LA_WEB = ("activo", "agotado")
 from .verificacion import bloqueos_de_contenido, metodos_de_pago, verificar_producto
 
 logger = logging.getLogger(__name__)
@@ -465,6 +471,59 @@ class ProductosBotService:
         self._imagenes.reordenar(actual["sku"], ids)
         return self._a_detalle(self._repo.obtener(actual["sku"]))
 
+    # ------------------------------------------------------------------
+    # Tienda web (fase F1, migración 043)
+    # ------------------------------------------------------------------
+    def guardar_web(self, sku: str, datos: Dict[str, Any], usuario: Optional[str]) -> ProductoBotDetalleDTO:
+        """«Mostrar en la tienda web», la dirección del producto, «Destacado» y el orden.
+
+        - La dirección (slug) se arma sola desde el nombre si se deja vacía, y no cambia aunque después se cambie el
+          nombre: así los enlaces que ya circulan siguen funcionando.
+        - Para encender «Mostrar en la tienda web» hace falta al menos una foto subida a la ficha (la de Rocketfy no se
+          usa en la web, igual que en WhatsApp).
+        - El producto solo aparece en la web mientras esté activo (o agotado, con el aviso «Agotado»)."""
+        actual = self._obtener_o_error(sku)
+        if actual["estado"] == "archivado":
+            raise TransicionInvalidaError("Un producto archivado no se puede editar: restáuralo primero.")
+
+        publicado = bool(datos["publicado"])
+        destacado = bool(datos.get("destacado", actual.get("web_destacado", False)))
+        orden = datos["orden"] if "orden" in datos else actual.get("web_orden")
+        slug = (datos.get("slug") or "").strip().lower() if "slug" in datos else (actual.get("web_slug") or "")
+
+        if slug and not es_slug_valido(slug):
+            raise DatosDeProductoInvalidosError(
+                ["La dirección solo puede tener letras minúsculas sin tildes, números y guiones (por ejemplo: set-3-en-1)."]
+            )
+        if slug and self._repo.slug_web_en_uso(slug, actual["sku"]):
+            raise DatosDeProductoInvalidosError(["Esa dirección ya la usa otro producto: elige otra."])
+        if not slug and publicado:
+            slug = self._slug_libre(slug_de(actual["nombre"]), actual["sku"])
+        if publicado and not any(tipo_de(i["storage_path"]) != "video" for i in self._imagenes.listar(actual["sku"])):
+            raise DatosDeProductoInvalidosError(["Sube al menos una foto a la ficha antes de mostrarlo en la tienda web."])
+
+        nuevos = {
+            "web_publicado": publicado,
+            "web_slug": slug or None,
+            "web_destacado": destacado,
+            "web_orden": orden,
+        }
+        cambios = {campo: [actual.get(campo), valor] for campo, valor in nuevos.items() if actual.get(campo) != valor}
+        if not cambios:
+            return self._a_detalle(actual)
+        fila = self._repo.guardar_web(actual["sku"], publicado, nuevos["web_slug"], destacado, orden)
+        self._repo.registrar_historial(actual["sku"], ACCION_WEB, usuario, cambios)
+        return self._a_detalle(fila)
+
+    def _slug_libre(self, base: str, sku: str) -> str:
+        """`base`, o `base-2`, `base-3`… la primera que no use otro producto."""
+        candidato, numero = base, 2
+        while self._repo.slug_web_en_uso(candidato, sku):
+            candidato, numero = f"{base}-{numero}", numero + 1
+            if numero > 200:  # nunca debería pasar; mejor un error claro que un bucle sin fin
+                raise DatosDeProductoInvalidosError(["No se pudo armar una dirección libre: escribe una a mano."])
+        return candidato
+
     def copiar_entregas(self, sku: str, desde_sku: str, usuario: Optional[str]) -> ProductoBotDetalleDTO:
         """Copia el envío de otro producto (para no repetir los mismos datos en cada ficha)."""
         origen = self._obtener_o_error(desde_sku)
@@ -607,6 +666,7 @@ class ProductosBotService:
             categoria=fila.get("categoria_nombre"),
             controla_stock=controla_su_stock(fila) if es_de_cierre_manual(fila) else True,
             envio_incluido=bool(fila.get("envio_incluido", True)),
+            web_publicado=bool(fila.get("web_publicado")),
         )
 
     def _avisos_de_la_lista(self, fila: dict) -> List[str]:
@@ -663,6 +723,8 @@ class ProductosBotService:
             entregas_activas=len([e for e in entregas if e["activo"]]),
         )
         verificacion.avisos.extend(self._avisos_de_la_lista(fila))
+        imagenes = self._imagenes.listar(fila["sku"])
+        verificacion.avisos.extend(self._avisos_de_la_web(fila, imagenes))
         peso = fila.get("peso_kg")
         return ProductoBotDetalleDTO(
             sku=fila["sku"],
@@ -711,10 +773,26 @@ class ProductosBotService:
             entregas=[self._entrega_a_dto(e) for e in entregas],
             imagenes=[
                 {"id": i["id"], "url": i["url"], "storage_path": i["storage_path"], "orden": i["orden"], "tipo": tipo_de(i["storage_path"])}
-                for i in self._imagenes.listar(fila["sku"])
+                for i in imagenes
             ],
             carpeta_fotos=carpeta_de(fila["id"]),
+            web_publicado=bool(fila.get("web_publicado")),
+            web_slug=fila.get("web_slug"),
+            web_destacado=bool(fila.get("web_destacado")),
+            web_orden=fila.get("web_orden"),
         )
+
+    @staticmethod
+    def _avisos_de_la_web(fila: dict, imagenes: List[dict]) -> List[str]:
+        """Si el producto está marcado para la tienda web pero algo impide que se vea bien. No bloquean nada."""
+        if not fila.get("web_publicado"):
+            return []
+        avisos: List[str] = []
+        if fila.get("estado") not in _ESTADOS_VISIBLES_EN_LA_WEB:
+            avisos.append(f"Está marcado para la tienda web, pero no se ve mientras esté «{fila.get('estado')}».")
+        if not any(tipo_de(i["storage_path"]) != "video" for i in imagenes):
+            avisos.append("Está en la tienda web sin ninguna foto: sube al menos una para que se vea bien.")
+        return avisos
 
     @staticmethod
     def _entrega_a_dto(entrega: dict) -> dict:
