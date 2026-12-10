@@ -268,7 +268,7 @@ posible y rotarlos.
   `tienda/` (*Ignored Build Step*). El proxy de la sesión no deja entrar a `*.vercel.app`: revisar con
   `web_fetch_vercel_url`. `TIENDA_WEB_REVALIDAR_SECRETO` ya está en Vercel y Railway; la URL del aviso se
   pone al cambiar el dominio, junto con `TIENDA_WEB_URL` (F3: el enlace «Seguir mi pedido» del panel).
-- «Seguir mi pedido» (F3, migración 044): cada venta tiene `ventas.codigo_seguimiento` (al azar, único) y
+- «Seguir mi pedido» (F3, migración 044, **en producción desde 2026-12-10, 0.0.193**): cada venta tiene `ventas.codigo_seguimiento` (al azar, único) y
   `GET /publico/seguimiento/<código>` arma lo que ve el cliente con lista blanca en
   `routes/publico/seguimiento.py` (nunca dirección, teléfono, cédula ni costos; `private, no-store`).
 - Dominio `azoshopec.com` (Spaceship, DNS básico): `www` y `@` son la tienda
