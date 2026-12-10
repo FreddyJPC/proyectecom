@@ -7,7 +7,7 @@ que se ve en la web (un producto, su foto, una categoría, una oferta), el backe
 `POST <TIENDA_WEB_REVALIDAR_URL>` y la clave `TIENDA_WEB_REVALIDAR_SECRETO`, y la tienda regenera sus páginas. Como
 respaldo, la tienda también se regenera sola cada pocos minutos: si el aviso falla, el cambio igual llega.
 
-- Sin las dos variables (hoy: la tienda nueva todavía no existe) no hace nada.
+- Sin las dos variables no hace nada. Hoy solo está el secreto: la URL se pone al cambiar el dominio de la tienda (#107).
 - Nunca frena ni rompe la petición que lo dispara: se envía en un hilo aparte, con tiempo límite, y un error solo queda
   en el log.
 - Varios cambios seguidos (guardar varios campos de una ficha, subir tres fotos) se juntan en UN aviso: el primero lo

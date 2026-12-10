@@ -34,5 +34,7 @@ con **TODO OK**. Leer `AGENTS.md` antes de tocar Next.js.
 
 ## Despliegue (Vercel)
 
-Proyecto aparte del panel, con **Root Directory = `tienda`**. Variables: ver `.env.example`. El dominio
+Proyecto de Vercel **`azoshop-tienda`**, aparte del panel, con **Root Directory = `tienda`** (en producción sin dominio desde
+2026-12-10: `https://azoshop-tienda.vercel.app`, solo con la cuenta de Vercel). Solo se reconstruye si cambia `tienda/`.
+Variables: ver `.env.example`; paso a paso en `docs/DESPLIEGUE.md` §2.1. El dominio
 `azoshopec.com` se pasa a este proyecto solo con confirmación de Freddy (el proyecto viejo queda para volver atrás).
