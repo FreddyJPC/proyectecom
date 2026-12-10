@@ -277,6 +277,10 @@ posible y rotarlos.
 - «Seguir mi pedido» (F3, migración 044, **en producción desde 2026-12-10, 0.0.193**): cada venta tiene `ventas.codigo_seguimiento` (al azar, único) y
   `GET /publico/seguimiento/<código>` arma lo que ve el cliente con lista blanca en
   `routes/publico/seguimiento.py` (nunca dirección, teléfono, cédula ni costos; `private, no-store`).
+- **Multiempresa paso 1 y equipo con permisos (F4, ADR-021, migración 045) — en producción desde 2026-12-10, 0.0.195**
+  (PR #67; 45 migraciones; Railway `f840e8ea`, panel `dpl_7zoEDjRcGGBKMoDh7GTHCqagVV1h`; reversa: Railway `f6a63405`, panel
+  `dpl_EVSnsz2E2Yy25eP8UFWCDZjFMh5h`). Solo entra al panel quien está en `usuarios_empresa`: hoy la cuenta de Freddy, como dueño. Para
+  sumar a alguien: su cuenta en Supabase (Authentication → Users → Add user) y el permiso en Parámetros → Tu negocio y tu equipo.
 - Dominio `azoshopec.com` (Spaceship, DNS básico): `www` y `@` son la tienda
   pública (Vercel, otro proyecto) y el correo se reenvía por Spaceship: **no
   tocar esos registros**. Para el panel: `app.azoshopec.com` → Vercel y
@@ -300,7 +304,7 @@ posible y rotarlos.
   Parámetros del sistema: ya son 16 (nuevo `bot.max_fotos_por_envio`). Los 2 productos que
   había siguen siendo de Rocketfy. **Aún no se ha probado una venta propia real** (pendiente
   #61); las fotos por WhatsApp siguen apagadas (pendiente #58). Hay una sola cuenta en
-  Supabase Auth: no abrir el registro de usuarios (pendiente #65).
+  Supabase Auth: no abrir el registro de usuarios (el #65 se cerró en F4: ahora una cuenta nueva no entra sin permiso del dueño).
 - **Cancelar y cobrar ventas propias (ADR-012, desplegado 2026-11-08, PR #21):** migración 022
   (`ventas.cobrada_*`, `cancelada_*`, `ventas_lineas.stock_descontado`) aplicada en Supabase
   (22 migraciones). Botones «Marcar cobrada», «Deshacer cobro» y «Cancelar venta» en cada
