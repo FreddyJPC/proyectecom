@@ -47,6 +47,24 @@ def _escapar_like(texto: str) -> str:
     return texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+# Búsqueda sin tildes: quien escribe «lampara» en el celular encuentra «Lámpara». Se aplica la MISMA tabla en la base
+# (translate de Postgres) y en lo que escribió el cliente, sin depender de la extensión unaccent ni del idioma de la base.
+_CON_TILDE = "ÁÉÍÓÚÀÈÌÒÙÄËÏÖÜÂÊÎÔÛÑáéíóúàèìòùäëïöüâêîôûñ"
+_SIN_TILDE = "aeiouaeiouaeiouaeiounaeiouaeiouaeiouaeioun"
+_TABLA_SIN_TILDE = str.maketrans(_CON_TILDE, _SIN_TILDE)
+MAX_PALABRAS_BUSQUEDA = 6
+
+
+def sin_tildes(texto: str) -> str:
+    """«Lámpara Ñandú» -> «lampara nandu»: minúsculas y sin tildes, diéresis ni eñes."""
+    return texto.translate(_TABLA_SIN_TILDE).lower()
+
+
+def _comparable(columna: str) -> str:
+    """La misma transformación que sin_tildes(), hecha en SQL sobre una columna."""
+    return f"lower(translate({columna}, '{_CON_TILDE}', '{_SIN_TILDE}'))"
+
+
 class PublicoRepository:
     @staticmethod
     def catalogo(
@@ -59,9 +77,10 @@ class PublicoRepository:
         if categoria_slug:
             condiciones.append("c.slug = %s")
             parametros.append(categoria_slug)
-        if texto:
-            condiciones.append("(p.nombre ilike %s or p.descripcion ilike %s)")
-            patron = f"%{_escapar_like(texto)}%"
+        # Cada palabra por separado y en cualquier orden: «lampara pina» encuentra «Lámpara con forma de Piña».
+        for palabra in sin_tildes(texto or "").split()[:MAX_PALABRAS_BUSQUEDA]:
+            condiciones.append(f"({_comparable('p.nombre')} like %s or {_comparable('p.descripcion')} like %s)")
+            patron = f"%{_escapar_like(palabra)}%"
             parametros += [patron, patron]
         donde = " and ".join(condiciones)
         with get_connection() as conn:

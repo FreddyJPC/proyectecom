@@ -1935,3 +1935,28 @@ y le avisa a la tienda que vuelva a leer. Si el aviso falla, la caché se vence 
 
 **La referencia en el mensaje.** El botón «Pedir por WhatsApp» escribe por el cliente «Hola, me interesa X (ref web: set-3-en-1)». Esa
 última parte es para el sistema: con ella sabe de qué producto viene y le pasa la ficha a Victoria, que no la menciona.
+
+## 68. La tienda nueva: páginas ya armadas, guardadas y renovadas al instante (entrada 0.0.190, ADR-020 F2)
+
+**Dónde vive.** En `tienda/`, una tercera pieza del monorepo, separada del panel: otro proyecto de Vercel, sin login ni carrito y sin
+base de datos propia. Todo lo que muestra lo pide a la API pública del backend (`/publico/*`).
+
+**Páginas armadas en el servidor.** El celular del cliente no arma la página: recibe el HTML ya listo, con las fotos del tamaño justo
+para su pantalla (AVIF o WebP). Por eso la imagen principal aparece en menos de un segundo aun con datos lentos. El navegador solo
+recibe código para lo poco que se mueve: la cuenta regresiva de las ofertas y la lista «Ordenar».
+
+**Guardadas 5 minutos, renovadas al instante.** Cada respuesta de la API queda guardada en Vercel con la etiqueta `catalogo`. Así mil
+visitas a la misma ficha no son mil consultas al backend. Cuando Freddy cambia un precio en el panel, el backend llama a
+`/api/revalidar` con una contraseña compartida (`TIENDA_WEB_REVALIDAR_SECRETO`) y la tienda tira lo guardado: la siguiente visita ya ve
+el precio nuevo. Si el aviso no llega, lo guardado se vence solo a los 5 minutos.
+
+**Buscar sin tildes.** Casi nadie escribe tildes en el celular. La búsqueda pasa el nombre y la descripción del producto y lo que
+escribió el cliente por la misma tabla (á→a, ñ→n, mayúsculas→minúsculas) y busca cada palabra por separado: «lampara pina» encuentra
+«Lámpara con forma de Piña».
+
+**Por qué los íconos son nuestros.** La librería `lucide-react` (versión 1) convierte cada ícono en código que el navegador debe
+descargar (unos 9 KB por página). Los mismos dibujos, copiados como SVG simples en `tienda/src/components/iconos/`, no cuestan nada.
+
+**Lo que pesa igual.** React y Next.js suman unos 140 KB comprimidos en cualquier página; no se pueden quitar sin cambiar de tecnología.
+Lo que sí depende de nosotros (imágenes, fuentes, nuestro código) está al mínimo.
+
