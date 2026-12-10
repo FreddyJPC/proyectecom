@@ -131,7 +131,7 @@ export type ConversacionDetalle = {
   idExterno: string;
   telefono: string | null;
   nombre: string | null;
-  /** Cómo llegó el cliente: «anuncio» o «directo» (no confundir con el canal). */
+  /** Cómo llegó el cliente: «anuncio», «directo» o «tienda_web» (no confundir con el canal). */
   origen: string;
   estado: string;
   idAnuncio: string | null;

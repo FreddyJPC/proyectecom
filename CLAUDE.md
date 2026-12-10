@@ -74,6 +74,10 @@ Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
   manda sobre los hechos y estos sobre Victoria; «ganado» lo pone la venta, nunca la IA. **Nunca escribirle a un cliente por
   iniciativa propia sin pasar por el seguimiento (`jobs/seguimiento`)**: respeta «no contactar», un envío de cada tipo por
   contacto de por vida, tope y horario, y viene apagado. No crear ni cambiar plantillas de Meta sin el visto bueno de Freddy al texto.
+- **Tienda web (ADR-020):** `/publico/*` es lo único sin login además de `/health` y los webhooks, y solo lectura. Responde con
+  **lista blanca de campos** (servicio + esquema): nunca costos, proveedor, márgenes, notas internas ni la foto de Rocketfy. Un campo
+  nuevo hacia la web se agrega a propósito en los dos lugares y lo cubre el test de fugas (`tests/unit/routes/publico`). Un producto
+  sale en la web solo si el dueño lo marcó, está activo (o agotado) y tiene una foto subida.
   **Única excepción aprobada (entrada 0.0.181):** el aviso del envío «ya está en la agencia» (`routes/webhooks/aviso_agencia.py`,
   plantilla `pedido_en_agencia`): una vez por pedido, nunca a «no contactar», con interruptor `entrega.avisar_cliente_en_agencia`.
 - **Una venta, varios pedidos (entrada 0.0.181):** Rocketfy separa los productos de proveedores distintos; cada pedido es una fila de

@@ -26,6 +26,8 @@ export type ProductoBotResumen = {
   controlaStock: boolean;
   /** true = el precio ya trae el envío; false = se cobra aparte según las opciones de entrega. */
   envioIncluido: boolean;
+  /** «Mostrar en la tienda web» (fase F1): solo dice si está marcado; si se ve depende también del estado. */
+  webPublicado: boolean;
 };
 
 /** Una opción de entrega de un producto (envío o retiro). Dinero como string. */
@@ -125,6 +127,22 @@ export type ProductoBotDetalle = {
   imagenes: ImagenProducto[];
   /** Carpeta de las fotos de este producto dentro del bucket (`p<id>`): la app sube ahí. */
   carpetaFotos: string;
+  /** Tienda web (fase F1): «Mostrar en la tienda web». Se ve solo mientras el producto esté activo o agotado. */
+  webPublicado: boolean;
+  /** Dirección del producto en la web (`azoshopec.com/p/<webSlug>`). No cambia al renombrar el producto. */
+  webSlug: string | null;
+  /** Aparece primero en la portada y en el catálogo de la web. */
+  webDestacado: boolean;
+  /** Orden manual en la web (menor = antes); vacío = después de los que tienen número. */
+  webOrden: number | null;
+};
+
+/** Cuerpo del PUT /productos-bot/<sku>/web. `slug` vacío = se arma sola desde el nombre. */
+export type GuardarWebInput = {
+  publicado: boolean;
+  slug: string | null;
+  destacado: boolean;
+  orden: number | null;
 };
 
 export const esPropio = (p: { proveedor: string }) => p.proveedor === "propio";
@@ -408,7 +426,7 @@ export type VentaManualSimulada = {
   ganancia: string | null;
   entrega: string | null;
   metodoPago: string | null;
-  /** Cómo llegó el cliente: «anuncio» o «directo». */
+  /** Cómo llegó el cliente: «anuncio», «directo» o «tienda_web». */
   origen: string;
 };
 

@@ -149,6 +149,7 @@ export function MisProductosTab({
                       </Link>
                       <StatusBadge label={estado.label} variant={estado.variant} className="h-5 px-2 text-[0.7rem]" />
                       {propio && <StatusBadge label="Propio" variant="info" className="h-5 px-2 text-[0.7rem]" />}
+                      {p.webPublicado && <StatusBadge label="En la web" variant="neutral" className="h-5 px-2 text-[0.7rem]" />}
                       {p.margenEnRiesgo && <StatusBadge label="Margen en riesgo" variant="warning" className="h-5 px-2 text-[0.7rem]" />}
                     </div>
                     <p className="text-xs text-muted-foreground">

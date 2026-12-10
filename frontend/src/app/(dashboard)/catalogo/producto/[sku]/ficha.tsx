@@ -30,6 +30,7 @@ import { DatosProductoPropio, DatosRocketfy, HistorialCard, RevisionPanel } from
 import { SeccionDescuentos } from "./seccion-descuentos";
 import { SeccionEnvio, firmaDelEnvio } from "./seccion-envio";
 import { SeccionPrecio } from "./seccion-precio";
+import { SeccionWeb } from "./seccion-web";
 
 // Mismos límites que el backend (backend/src/routes/productos_bot/schemas.py):
 // todo lo que se escribe aquí lo lee Victoria en CADA mensaje, por eso es corto.
@@ -662,6 +663,12 @@ export function Ficha({ detalle, onCambio }: { detalle: ProductoBotDetalle; onCa
         <SeccionEnvio key={firmaDelEnvio(detalle)} detalle={detalle} sinCambiosPendientes={!hayCambios} onCambio={onCambio} />
         <SeccionDescuentos key={`${detalle.sku}-${detalle.precio}-${detalle.envioIncluido}-${detalle.maxUnidadesPorPedido}`} sku={detalle.sku} soloLectura={detalle.estado === "archivado"} />
         <GaleriaFotos detalle={detalle} onCambio={onCambio} />
+        <SeccionWeb
+          key={`${detalle.sku}|${detalle.webPublicado}|${detalle.webSlug}|${detalle.webDestacado}|${detalle.webOrden}`}
+          detalle={detalle}
+          sinCambiosPendientes={!hayCambios}
+          onCambio={onCambio}
+        />
         </div>
 
         <div className="lg:col-start-2 lg:row-start-4">
