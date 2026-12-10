@@ -259,7 +259,7 @@ class PedidoRepository:
                 cur.execute(
                     """
                     select p.lead_id, p.aviso_agencia_estado, p.aviso_agencia_en, p.aviso_agencia_detalle, v.entregada_en,
-                           p.costo_logistico_real
+                           p.costo_logistico_real, v.codigo_seguimiento
                     from pedidos p left join ventas v on v.lead_id = p.lead_id
                     where p.id_local = %s
                     """,

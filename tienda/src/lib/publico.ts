@@ -1,6 +1,6 @@
 import 'server-only'
 
-import type { Catalogo, Categoria, Ficha, MapaDelSitio, Oferta, Orden } from './tipos'
+import type { Catalogo, Categoria, Ficha, MapaDelSitio, Oferta, Orden, Seguimiento } from './tipos'
 
 /**
  * Cliente de la API pública del backend (`api.azoshopec.com/publico/*`).
@@ -98,4 +98,38 @@ export async function leerOfertas(): Promise<Oferta[]> {
 
 export async function leerMapa(): Promise<MapaDelSitio> {
   return (await pedir<MapaDelSitio>('/mapa')) ?? { productos: [], categorias: [] }
+}
+
+// ─── «Seguir mi pedido» (fase F3) ────────────────────────────────────────────
+
+const PATRON_CODIGO = /^[a-z0-9]{16,40}$/
+
+/**
+ * Saca el código de seguimiento de lo que pegó el cliente: el código solo o el
+ * enlace completo («https://azoshopec.com/seguimiento/abc…»). null si no hay
+ * un código con forma válida.
+ */
+export function extraerCodigo(texto: unknown): string | null {
+  if (typeof texto !== 'string') return null
+  const limpio = texto.trim().toLowerCase()
+  const despues = limpio.includes('/seguimiento/') ? limpio.split('/seguimiento/')[1] : limpio
+  const codigo = (despues ?? '').split(/[?#/\s]/)[0] ?? ''
+  return PATRON_CODIGO.test(codigo) ? codigo : null
+}
+
+/**
+ * El estado de un pedido por su enlace privado, o null si no existe o venció.
+ * Son datos de un cliente: NUNCA se guardan en la caché de la tienda.
+ */
+export async function leerSeguimiento(codigo: string): Promise<Seguimiento | null> {
+  const limpio = extraerCodigo(codigo)
+  if (!limpio) return null
+  const ruta = `/seguimiento/${limpio}`
+  const respuesta = await fetch(`${BASE}/publico${ruta}`, {
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+  })
+  if (respuesta.status === 404) return null
+  if (!respuesta.ok) throw new ErrorDeApi(respuesta.status, '/seguimiento')
+  return (await respuesta.json()) as Seguimiento
 }

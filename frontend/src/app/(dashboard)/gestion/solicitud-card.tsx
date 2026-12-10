@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { EnlaceSeguimiento } from "@/components/app/enlace-seguimiento";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -178,6 +179,8 @@ export function SolicitudCard({ solicitud: s, onCambio }: { solicitud: Solicitud
             {s.ventaCobradaPor ? ` por ${s.ventaCobradaPor}` : ""}.{s.ventaNotaCobro ? ` Nota: ${s.ventaNotaCobro.replace(/[.\s]+$/, "")}.` : ""} Para cancelarla, primero deshaz el cobro (y devuelve el dinero al cliente).
           </p>
         )}
+
+        {s.enlaceSeguimiento && !cancelada && <EnlaceSeguimiento enlace={s.enlaceSeguimiento} />}
 
         {!pendiente && (
           <p className="text-xs text-muted-foreground">

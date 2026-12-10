@@ -40,6 +40,8 @@ export type CifrasDeOrigen = {
 export type ResumenOrigenes = {
   anuncio: CifrasDeOrigen;
   directo: CifrasDeOrigen;
+  /** Clientes que escribieron desde azoshopec.com (fase F3). Opcional: un backend anterior no lo manda. */
+  tiendaWeb?: CifrasDeOrigen;
   llegadas: number;
   anunciosActivos: number;
   anunciosSinVincular: number;

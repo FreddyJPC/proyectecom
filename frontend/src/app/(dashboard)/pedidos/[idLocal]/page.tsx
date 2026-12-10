@@ -21,6 +21,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { EmptyState } from "@/components/app/empty-state";
+import { EnlaceSeguimiento } from "@/components/app/enlace-seguimiento";
 import { InfoButton } from "@/components/app/info-button";
 import { PageHeader } from "@/components/app/page-header";
 import { StatusBadge } from "@/components/status-badge";
@@ -426,6 +427,8 @@ export default function PedidoDetallePage() {
                 ))}
               </ol>
             )}
+
+            {pedido.enlaceSeguimiento && <EnlaceSeguimiento enlace={pedido.enlaceSeguimiento} className="mt-6 border-t pt-4" />}
 
             <dl className="mt-6 space-y-4 border-t pt-4">
               {avisoAgencia && (

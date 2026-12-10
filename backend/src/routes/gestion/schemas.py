@@ -36,6 +36,7 @@ class SolicitudSchema(Schema):
     venta_cancelada_en = fields.Str(data_key="ventaCanceladaEn", allow_none=True)
     venta_cancelada_por = fields.Str(data_key="ventaCanceladaPor", allow_none=True)
     venta_motivo_cancelacion = fields.Str(data_key="ventaMotivoCancelacion", allow_none=True)
+    enlace_seguimiento = fields.Str(data_key="enlaceSeguimiento", allow_none=True)
     puede_cobrar = fields.Bool(data_key="puedeCobrar")
     puede_deshacer_cobro = fields.Bool(data_key="puedeDeshacerCobro")
     puede_cancelar = fields.Bool(data_key="puedeCancelar")

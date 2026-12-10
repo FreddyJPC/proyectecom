@@ -67,7 +67,7 @@ export const TIPOS_CONTACTO: Record<TipoDeContacto, EstadoInfo> = {
 
 /** Cómo llegó el cliente (`origen`): anuncio, directo o desde la tienda web (botón «Pedir por WhatsApp»). */
 export function nombreOrigen(origen: string): string {
-  return origen === "anuncio" ? "Anuncio" : origen === "directo" ? "Directo" : origen === "tienda_web" ? "Tienda web" : origen === "web_formulario" ? "Formulario web" : origen;
+  return origen === "anuncio" ? "Anuncio" : origen === "directo" ? "Directo" : origen === "tienda_web" ? "Tienda web" : origen;
 }
 
 /** ¿Esta fecha todavía no llega? (p. ej. hasta cuándo está fijada la temperatura). Solo presentación. */

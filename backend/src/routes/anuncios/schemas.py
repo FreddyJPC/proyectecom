@@ -39,6 +39,7 @@ class VentasPorOrigenSchema(Schema):
 class ResumenSchema(Schema):
     anuncio = fields.Nested(VentasPorOrigenSchema)
     directo = fields.Nested(VentasPorOrigenSchema)
+    tienda_web = fields.Nested(VentasPorOrigenSchema, data_key="tiendaWeb")
     llegadas = fields.Int()
     anuncios_activos = fields.Int(data_key="anunciosActivos")
     anuncios_sin_vincular = fields.Int(data_key="anunciosSinVincular")
@@ -83,7 +84,7 @@ def preparar_anuncio(fila: dict) -> dict:
 
 def preparar_resumen(resumen: dict) -> dict:
     salida = dict(resumen)
-    for origen in ("anuncio", "directo"):
+    for origen in ("anuncio", "directo", "tienda_web"):
         bloque = dict(salida[origen])
         bloque["ingresos"] = _dinero(bloque.get("ingresos"))
         bloque["ganancia"] = _dinero(bloque.get("ganancia"))

@@ -2,7 +2,8 @@
  * Revisión completa de la tienda en el navegador, a 390 px (celular) y 1280 px (computadora):
  *   1. auditoría de accesibilidad axe (debe dar 0 violaciones),
  *   2. que nada se salga de la pantalla de lado,
- *   3. recorridos: ordenar, buscar, elegir categoría, botón de WhatsApp, producto agotado.
+ *   3. recorridos: ordenar, buscar, elegir categoría, botón de WhatsApp, producto agotado,
+ *      y «Sigue tu pedido» (F3): formulario, enlace privado, cabeceras y estados.
  *
  * Requiere la tienda corriendo en :3200 contra la API simulada (ver README.md).
  *   node tools/revisar.mjs                       (todo)
@@ -18,10 +19,14 @@ const axeSrc = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8')
 const BASE = process.env.BASE || 'http://localhost:3200'
 const VACIO = process.env.VACIO === '1'
 const CAPTURAS = new URL('./capturas/', import.meta.url).pathname
+const COD = (letra) => letra.repeat(24)
 const RUTAS = VACIO
-  ? ['/', '/tienda', '/ofertas']
+  ? ['/', '/tienda', '/ofertas', '/ayuda', '/seguimiento']
   : ['/', '/tienda', '/tienda?categoria=cocina', '/tienda?q=zzz', '/p/set-de-bowls-con-colador', '/p/organizador-giratorio-de-especias',
-     '/p/mini-licuadora-portatil', '/p/producto-sin-foto', '/ofertas', '/privacidad', '/terminos', '/devoluciones', '/p/no-existe']
+     '/p/mini-licuadora-portatil', '/p/producto-sin-foto', '/ofertas', '/privacidad', '/terminos', '/devoluciones', '/p/no-existe',
+     '/ayuda', '/seguimiento', '/seguimiento#codigo-no-valido', `/seguimiento/${COD('a')}`, `/seguimiento/${COD('b')}`,
+     `/seguimiento/${COD('c')}`, `/seguimiento/${COD('d')}`, `/seguimiento/${COD('e')}`, `/seguimiento/${COD('5')}`,
+     `/seguimiento/${COD('0')}`]
 
 /** El Chromium preinstalado en las sesiones de Claude (/opt/pw-browsers/chromium-*), si no se indica otro. */
 function buscarChromium() {
@@ -93,6 +98,37 @@ if (!VACIO) {
   ok((await page.locator('text=/Termina en \\d+ d \\d+ h/').count()) > 0, 'la oferta muestra la cuenta regresiva')
   await page.goto(BASE + '/p/mini-licuadora-portatil', { waitUntil: 'networkidle' })
   ok((await page.locator('[data-barra-pedido] a').innerText()).includes('Preguntar cuándo vuelve'), 'producto agotado: «Preguntar cuándo vuelve»')
+
+  // ── «Sigue tu pedido» (F3) ──
+  await page.goto(BASE + '/seguimiento', { waitUntil: 'networkidle' })
+  ok(!(await page.locator('#codigo-no-valido').isVisible()), 'seguimiento: el aviso de código no válido empieza oculto')
+  await page.fill('#codigo', `  https://azoshopec.com/seguimiento/${COD('a').toUpperCase()}?x=1 `)
+  await page.click('form[action="/seguimiento/buscar"] button[type=submit]')
+  await page.waitForURL(new RegExp(`/seguimiento/${COD('a')}$`))
+  ok((await page.locator('h1').innerText()) === 'Tu pedido va en camino', 'seguimiento: pegar el enlace completo lleva al pedido')
+  ok((await page.locator('text=Ten listos').innerText()).includes('$24.99'), 'seguimiento: recuerda cuánto pagar al recibir')
+  const rastreo = page.locator('a:has-text("Ver en Servientrega")')
+  ok((await rastreo.getAttribute('rel'))?.includes('noopener') && (await rastreo.getAttribute('referrerpolicy')) === 'no-referrer',
+     'seguimiento: el rastreo se abre sin pasar la dirección privada')
+  await page.goto(BASE + '/seguimiento', { waitUntil: 'networkidle' })
+  await page.fill('#codigo', 'esto no es un código')
+  await page.click('form[action="/seguimiento/buscar"] button[type=submit]')
+  await page.waitForURL(/\/seguimiento#codigo-no-valido$/)
+  ok(await page.locator('#codigo-no-valido').isVisible(), 'seguimiento: un código no válido vuelve con el aviso')
+
+  const privada = await page.request.get(`${BASE}/seguimiento/${COD('a')}`)
+  const cab = privada.headers()
+  ok(cab['referrer-policy'] === 'no-referrer' && (cab['x-robots-tag'] || '').includes('noindex') && (cab['cache-control'] || '').includes('no-store'),
+     `seguimiento: cabeceras privadas (${cab['referrer-policy']} · ${cab['x-robots-tag']} · ${cab['cache-control']})`)
+  ok((await page.request.get(`${BASE}/seguimiento/${COD('0')}`)).status() === 404, 'seguimiento: código inexistente da 404')
+  await page.goto(`${BASE}/seguimiento/${COD('5')}`, { waitUntil: 'networkidle' })
+  ok((await page.locator('h1').innerText()).includes('No pudimos cargar'), 'seguimiento: si la API falla, se ofrece WhatsApp')
+  await page.goto(`${BASE}/seguimiento/${COD('b')}`, { waitUntil: 'networkidle' })
+  ok((await page.locator('text=Tu compra llega en 2 paquetes').count()) === 1 && (await page.locator('text=Otros productos de tu compra').count()) === 1,
+     'seguimiento: dos paquetes y la línea de otros productos')
+  ok((await page.locator('ol[aria-label="Pasos de tu pedido"] li').count()) === 5, 'seguimiento: el paso «en la agencia» aparece cuando corresponde')
+  const robots = await (await page.request.get(`${BASE}/robots.txt`)).text()
+  ok(robots.includes('Disallow: /seguimiento/'), 'robots.txt no rastrea los enlaces privados')
 }
 
 await browser.close()

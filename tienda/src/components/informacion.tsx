@@ -1,3 +1,5 @@
+import Link from 'next/link'
+
 import { Banknote, MessageCircle, ShieldCheck, Truck } from '@/components/iconos'
 
 /** Las cuatro promesas del negocio. Solo lo que de verdad se cumple hoy. */
@@ -77,11 +79,107 @@ export const PREGUNTAS = [
   },
 ] as const
 
+export type Pregunta = {
+  pregunta: string
+  respuesta: string
+  /** Enlace opcional al final de la respuesta (a otra página de la tienda). */
+  enlace?: { href: string; texto: string }
+}
+
+/**
+ * La página de Ayuda, por temas. Reutiliza las preguntas de la portada (el
+ * mismo texto en los dos lugares) y agrega las de pagos, envíos y seguimiento.
+ * Regla: nada de plazos fijos ni envíos gratis que no se cumplan; el costo y
+ * el tiempo de entrega se confirman por WhatsApp para cada ciudad.
+ */
+const [COMO_COMPRO, ENVIAN_A_TODO, COMO_PAGO, CAMBIOS, OTRO_PRODUCTO] = PREGUNTAS
+
+export const TEMAS_DE_AYUDA: readonly { id: string; titulo: string; preguntas: readonly Pregunta[] }[] = [
+  {
+    id: 'comprar',
+    titulo: 'Comprar',
+    preguntas: [
+      COMO_COMPRO,
+      {
+        pregunta: '¿Tengo que crear una cuenta?',
+        respuesta: 'No. Todo se hace por WhatsApp: no hay usuario, contraseña ni carrito.',
+      },
+      OTRO_PRODUCTO,
+    ],
+  },
+  {
+    id: 'pagos',
+    titulo: 'Pagos',
+    preguntas: [
+      COMO_PAGO,
+      {
+        pregunta: '¿Puedo pagar con tarjeta?',
+        respuesta:
+          'No. Solo recibimos efectivo al recibir el pedido o transferencia bancaria. Nunca te vamos a pedir los datos de una tarjeta.',
+      },
+      {
+        pregunta: 'Si pago por transferencia, ¿a qué cuenta deposito?',
+        respuesta:
+          'Te enviamos los datos de la cuenta por WhatsApp cuando confirmas tu pedido. Transfiere solo a la cuenta que te demos por ese chat y envíanos la foto del comprobante.',
+      },
+    ],
+  },
+  {
+    id: 'envios',
+    titulo: 'Envíos',
+    preguntas: [
+      ENVIAN_A_TODO,
+      {
+        pregunta: '¿Cuánto cuesta el envío?',
+        respuesta:
+          'Depende del producto y de tu ciudad. Algunos productos ya incluyen el envío en su precio: lo verás en su ficha. Si no lo incluye, te decimos el costo exacto por WhatsApp antes de confirmar.',
+      },
+      {
+        pregunta: '¿Cuánto tarda en llegar?',
+        respuesta:
+          'Depende de tu ciudad y de la transportadora. Te confirmamos el tiempo estimado por WhatsApp antes de enviar tu pedido.',
+      },
+      {
+        pregunta: '¿Y si mi pedido va a una agencia?',
+        respuesta:
+          'Cuando llegue, te avisamos por WhatsApp. Retíralo con tu cédula y el número de guía. Si no se retira a tiempo, el paquete regresa.',
+      },
+    ],
+  },
+  {
+    id: 'seguimiento',
+    titulo: 'Seguir mi pedido',
+    preguntas: [
+      {
+        pregunta: '¿Cómo sé dónde está mi pedido?',
+        respuesta:
+          'Pídenos por WhatsApp el enlace de seguimiento de tu pedido. Con él ves en qué paso va, la transportadora y el número de guía, sin tener que preguntar.',
+        enlace: { href: '/seguimiento', texto: 'Ir a «Sigue tu pedido»' },
+      },
+      {
+        pregunta: '¿Mi enlace de seguimiento es privado?',
+        respuesta:
+          'Sí. Solo lo tiene quien lo recibe y no muestra tu dirección, tu teléfono ni tu cédula. No lo publiques en redes. Cuando pasa un tiempo después de la entrega, deja de funcionar.',
+      },
+      {
+        pregunta: 'Mi pedido tiene una novedad, ¿qué hago?',
+        respuesta:
+          'Escríbenos por WhatsApp. Revisamos con la transportadora qué pasó y coordinamos contigo una nueva entrega.',
+      },
+    ],
+  },
+  {
+    id: 'cambios',
+    titulo: 'Cambios y devoluciones',
+    preguntas: [{ ...CAMBIOS, enlace: { href: '/devoluciones', texto: 'Ver cómo funcionan los cambios y devoluciones' } }],
+  },
+]
+
 /** Lista de preguntas desplegables. Usa <details>, que funciona sin JavaScript. */
-export function Preguntas({ preguntas }: { preguntas: readonly { pregunta: string; respuesta: string }[] }) {
+export function Preguntas({ preguntas }: { preguntas: readonly Pregunta[] }) {
   return (
     <div className="divide-y divide-linea rounded-xl border border-linea bg-white">
-      {preguntas.map(({ pregunta, respuesta }) => (
+      {preguntas.map(({ pregunta, respuesta, enlace }) => (
         <details key={pregunta} className="group px-4">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-3 font-medium [&::-webkit-details-marker]:hidden">
             {pregunta}
@@ -92,7 +190,17 @@ export function Preguntas({ preguntas }: { preguntas: readonly { pregunta: strin
               +
             </span>
           </summary>
-          <p className="texto-del-panel pb-4 text-sm leading-relaxed text-suave">{respuesta}</p>
+          <p className="texto-del-panel pb-4 text-sm leading-relaxed text-suave">
+            {respuesta}
+            {enlace ? (
+              <>
+                {' '}
+                <Link href={enlace.href} className="font-medium text-tinta underline underline-offset-2">
+                  {enlace.texto}
+                </Link>
+              </>
+            ) : null}
+          </p>
         </details>
       ))}
     </div>

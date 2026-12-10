@@ -4,7 +4,8 @@ import { NEGOCIO } from '@/lib/negocio'
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: '*', allow: '/', disallow: ['/api/'] },
+    // /seguimiento/<código> son enlaces privados de cada cliente (también llevan noindex). /seguimiento sí se indexa.
+    rules: { userAgent: '*', allow: '/', disallow: ['/api/', '/seguimiento/'] },
     sitemap: `${NEGOCIO.dominio}/sitemap.xml`,
   }
 }

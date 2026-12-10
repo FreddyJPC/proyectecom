@@ -21,3 +21,7 @@ Y en una tercera: `node tools/revisar.mjs` (con `FOTOS=1` guarda capturas en `to
 
 La API simulada acepta además `POST /__precio?slug=…&precio=…` para cambiar un precio y comprobar que el aviso
 `POST /api/revalidar` refresca la tienda al instante.
+
+**Pedidos de prueba de «Sigue tu pedido»** (F3): `/seguimiento/` + 24 veces la misma letra. `a…` en camino,
+`b…` dos paquetes (uno en la agencia), `c…` con novedad, `d…` entregado, `e…` producto propio, `5…` la API falla
+(503); cualquier otro código da 404. Ejemplo: `http://localhost:3200/seguimiento/aaaaaaaaaaaaaaaaaaaaaaaa`.

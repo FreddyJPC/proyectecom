@@ -267,7 +267,10 @@ posible y rotarlos.
   abre la cuenta de Vercel de Freddy; los dominios propios quedan públicos). Solo se reconstruye si cambia
   `tienda/` (*Ignored Build Step*). El proxy de la sesión no deja entrar a `*.vercel.app`: revisar con
   `web_fetch_vercel_url`. `TIENDA_WEB_REVALIDAR_SECRETO` ya está en Vercel y Railway; la URL del aviso se
-  pone al cambiar el dominio.
+  pone al cambiar el dominio, junto con `TIENDA_WEB_URL` (F3: el enlace «Seguir mi pedido» del panel).
+- «Seguir mi pedido» (F3, migración 044): cada venta tiene `ventas.codigo_seguimiento` (al azar, único) y
+  `GET /publico/seguimiento/<código>` arma lo que ve el cliente con lista blanca en
+  `routes/publico/seguimiento.py` (nunca dirección, teléfono, cédula ni costos; `private, no-store`).
 - Dominio `azoshopec.com` (Spaceship, DNS básico): `www` y `@` son la tienda
   pública (Vercel, otro proyecto) y el correo se reenvía por Spaceship: **no
   tocar esos registros**. Para el panel: `app.azoshopec.com` → Vercel y

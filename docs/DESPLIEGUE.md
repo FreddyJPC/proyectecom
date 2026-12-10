@@ -127,7 +127,9 @@ estado del backend (barra del dashboard) aparezca conectado.
    que en Railway). `PUBLICO_API_URL` solo si la API no está en `https://api.azoshopec.com`.
 4. Deploy y revisar la URL `*.vercel.app` (portada, catálogo, una ficha, ofertas, «Pedir por WhatsApp»).
 5. En Railway: `TIENDA_WEB_REVALIDAR_URL` = `https://<dominio de la tienda>/api/revalidar` y el mismo secreto. Prueba: cambiar un
-   precio en el panel y ver la ficha actualizada al recargar.
+   precio en el panel y ver la ficha actualizada al recargar. En el mismo paso, `TIENDA_WEB_URL` = `https://<dominio de la tienda>`
+   (F3, entrada 0.0.192): con ella el panel ofrece el enlace «Seguir mi pedido» de cada venta. Prueba: abrir un pedido en el panel,
+   «Copiar enlace» y abrirlo en el celular.
 6. **Dominio** (`azoshopec.com` y `www`): se mueve del proyecto viejo al nuevo **solo con el OK de Freddy** y con productos
    publicados. El proyecto viejo (`azo-shop-front-end`) queda como vuelta atrás. Después, actualizar `TIENDA_WEB_REVALIDAR_URL`.
 

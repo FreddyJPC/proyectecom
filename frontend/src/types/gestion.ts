@@ -40,6 +40,8 @@ export type Solicitud = {
   ventaCanceladaEn: string | null;
   ventaCanceladaPor: string | null;
   ventaMotivoCancelacion: string | null;
+  /** Enlace «Seguir mi pedido» para mandárselo al cliente (F3). Vacío hasta que la tienda nueva tenga su dirección. */
+  enlaceSeguimiento?: string | null;
   puedeCobrar: boolean;
   puedeDeshacerCobro: boolean;
   puedeCancelar: boolean;

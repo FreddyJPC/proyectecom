@@ -15,6 +15,7 @@ respaldo, la tienda también se regenera sola cada pocos minutos: si el aviso fa
 """
 import logging
 import os
+import re
 import threading
 from typing import Callable, Optional
 
@@ -82,6 +83,24 @@ def avisar_cambio_en_catalogo(programar: Callable[[Callable[[], None]], None] = 
 
     programar(_tarea)
     return True
+
+
+# ---------------------------------------------------------------------------
+# Enlace «Seguir mi pedido» (fase F3)
+# ---------------------------------------------------------------------------
+VARIABLE_URL_TIENDA = "TIENDA_WEB_URL"
+_PATRON_CODIGO = re.compile(r"^[a-z0-9]{16,40}$")
+
+
+def enlace_de_seguimiento(codigo: Optional[str]) -> Optional[str]:
+    """El enlace privado que el dueño le manda al cliente para ver su pedido: `<TIENDA_WEB_URL>/seguimiento/<código>`.
+
+    None mientras `TIENDA_WEB_URL` no esté puesta (o no empiece con https://): así el panel no ofrece un enlace que el cliente
+    no podría abrir. Se pone al cambiar el dominio de la tienda (#107), junto con `TIENDA_WEB_REVALIDAR_URL`."""
+    base = (os.getenv(VARIABLE_URL_TIENDA) or "").strip().rstrip("/")
+    if not base.startswith("https://") or not codigo or not _PATRON_CODIGO.match(codigo):
+        return None
+    return f"{base}/seguimiento/{codigo}"
 
 
 def reiniciar() -> None:
