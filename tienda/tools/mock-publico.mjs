@@ -2,7 +2,7 @@
  * API pública SIMULADA para probar la tienda sin tocar la base real.
  *
  * Imita /publico/catalogo, /publico/productos/<slug>, /publico/categorias,
- * /publico/ofertas, /publico/mapa, /publico/viejo/<id> y /publico/seguimiento/<código> con datos
+ * /publico/ofertas, /publico/mapa y /publico/seguimiento/<código> con datos
  * inventados (sin marcas), y sirve las fotos de prueba de tools/fotos
  * (generadas con generar-fotos.py).
  *
@@ -298,13 +298,6 @@ createServer(async (req, res) => {
     if (!datos) return responder(res, 404, { error: 'No encontramos ese pedido o el enlace ya venció.' }, false)
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' })
     return res.end(JSON.stringify(datos))
-  }
-  if (ruta.startsWith('/publico/viejo/')) {
-    // F2c: el id viejo 11111111-1111-4111-8111-111111111111 se trajo y lleva al primer producto; cualquier otro, 404.
-    const id = ruta.slice('/publico/viejo/'.length).toLowerCase()
-    const primero = productos()[0]
-    if (id === '11111111-1111-4111-8111-111111111111' && primero) return responder(res, 200, { slug: primero.slug })
-    return responder(res, 404, { error: 'Producto no encontrado.' }, false)
   }
   if (ruta === '/publico/mapa') {
     return responder(res, 200, {

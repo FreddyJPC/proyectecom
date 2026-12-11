@@ -101,12 +101,6 @@ def mapa_del_sitio():
     return _responder(mapa_schema.dump(_servicio().mapa_del_sitio()))
 
 
-@publico_bp.get("/viejo/<id_viejo>")
-def producto_viejo(id_viejo: str):
-    """F2c: la tienda pregunta a qué ficha nueva lleva un enlace de la tienda vieja."""
-    return _responder(_servicio().producto_viejo(id_viejo))
-
-
 @publico_bp.get("/seguimiento/<codigo>")
 def seguimiento(codigo: str):
     respuesta = _responder(seguimiento_schema.dump(_servicio().seguimiento(codigo)))

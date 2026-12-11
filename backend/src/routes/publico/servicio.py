@@ -44,7 +44,6 @@ MAX_TEXTO_BUSQUEDA = 60
 SEGUNDOS_SEGUIMIENTO = 30
 MAX_SEGUIMIENTOS_NUEVOS_POR_MINUTO = 60
 PATRON_CODIGO_SEGUIMIENTO = re.compile(r"^[a-z0-9]{16,40}$")
-PATRON_ID_VIEJO = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 
 class ProductoNoPublicado(Exception):
@@ -345,17 +344,6 @@ class PublicoServicio:
                 }
             )
         return salida
-
-    def producto_viejo(self, id_viejo: str) -> Dict[str, Any]:
-        """Enlaces de la tienda vieja (`/tienda/<id>` y `/product/<id>`, fase F2c): a qué ficha nueva llevan. Solo responde
-        la dirección pública (`slug`), y solo si el producto se trajo y hoy se ve en la web; si no, «no encontrado»."""
-        id_viejo = (id_viejo or "").strip().lower()
-        if not PATRON_ID_VIEJO.match(id_viejo):
-            raise ProductoNoPublicado()
-        slug = self._memoria.obtener(f"viejo|{id_viejo}", lambda: self._repo.slug_de_producto_viejo(id_viejo))
-        if not slug:
-            raise ProductoNoPublicado()
-        return {"slug": slug}
 
     def mapa_del_sitio(self) -> Dict[str, Any]:
         def calcular():

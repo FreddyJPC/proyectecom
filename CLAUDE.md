@@ -47,6 +47,15 @@ Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
 - Pronombres: neutros si no están dados.
 
 ## 4. Reglas que no se rompen
+**Calidad de lo que se construye (pedido por Freddy el 2026-12-11)**
+- En cada cosa que se desarrolle, aplicar las **mejores prácticas** en todo:
+  URLs limpias y estables, buena forma de servir el contenido (caché,
+  rendimiento, SEO), diseño **escalable**, y código **limpio, mantenible y
+  modular** (cada pieza con una sola responsabilidad, sin duplicar lógica).
+- No construir lo que no aporta: si algo no tiene uso real (por ejemplo, los
+  enlaces y productos de la tienda vieja, que nunca tuvo clientes), no se hace,
+  y si ya se hizo se quita en vez de mantenerlo.
+
 **Seguridad**
 - Nunca escribir valores de secretos en el repo, en commits, en la bitácora
   ni en el chat. Solo nombres de variables. `backend/.env` está ignorado por
@@ -281,10 +290,9 @@ posible y rotarlos.
   122 productos cargados; reversa: Railway `1a510279`, panel `dpl_7zoEDjRcGGBKMoDh7GTHCqagVV1h`): tabla
   `tienda_vieja_productos` (copia del catálogo viejo), rutas `/tienda-vieja` (solo dueño) y pantalla `/catalogo/tienda-vieja`.
   Las marcas y réplicas no se traen; las fotos las copia el panel al bucket. Extracción: `backend/tools/tienda_vieja_extraer.sql`.
-- **Enlaces viejos y pantalla de categorías (F2c, sin migración) — hecho en la rama el 2026-12-11, 0.0.199, SIN publicar:**
-  `GET /publico/viejo/<id>` da la dirección nueva de un producto traído de la tienda vieja (solo si hoy se ve en la web);
-  la tienda lo usa en `src/app/tienda/[id]` y `src/app/product/[id]` (308 a la ficha, 307 al catálogo si no). Ya no hace
-  falta llenar `tienda/redirecciones.ts` a mano. Panel: `/catalogo/categorias` (nombre, dirección, visible en la web, orden, activa).
+- **Pantalla «Categorías» (F2c, sin migración) — hecha en la rama el 2026-12-11, 0.0.199, SIN publicar:** `/catalogo/categorias`
+  (nombre, dirección, visible en la web, orden, activa) sobre `PATCH /categorias-producto/<id>`, que ya existía. Las direcciones
+  viejas `/tienda/<id>` y `/product/<id>` van al catálogo (`tienda/next.config.ts`): la tienda vieja nunca tuvo clientes.
 - **Multiempresa paso 1 y equipo con permisos (F4, ADR-021, migración 045) — en producción desde 2026-12-10, 0.0.195**
   (PR #67; 45 migraciones; Railway `f840e8ea`, panel `dpl_7zoEDjRcGGBKMoDh7GTHCqagVV1h`; reversa: Railway `f6a63405`, panel
   `dpl_EVSnsz2E2Yy25eP8UFWCDZjFMh5h`). Solo entra al panel quien está en `usuarios_empresa`: hoy la cuenta de Freddy, como dueño. Para
