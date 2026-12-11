@@ -268,8 +268,8 @@ posible y rotarlos.
   se protege con su propio login de Supabase.
   Rediseño de UI (PR #2) **en producción** desde 2026-10-30; despliegue anterior
   `dpl_CnBrKTfkEWvBhHVukppr2T11cxnz` disponible para volver atrás.
-- Vercel: `azoshop-tienda` (`prj_H1ZXFYCXAyA9JK3H2f1cvJL8tTdS`, *Root Directory* `tienda`) **en producción sin
-  dominio** desde 2026-12-10 (0.0.191): `https://azoshop-tienda.vercel.app`, con *Vercel Authentication* (solo la
+- Vercel: `azoshop-tienda` (`prj_H1ZXFYCXAyA9JK3H2f1cvJL8tTdS`, *Root Directory* `tienda`) **en producción en
+  `https://azoshopec.com` desde 2026-12-11 (0.0.196)**; antes, sin dominio desde 2026-12-10 (0.0.191): `https://azoshop-tienda.vercel.app`, con *Vercel Authentication* (solo la
   abre la cuenta de Vercel de Freddy; los dominios propios quedan públicos). Solo se reconstruye si cambia
   `tienda/` (*Ignored Build Step*). El proxy de la sesión no deja entrar a `*.vercel.app`: revisar con
   `web_fetch_vercel_url`. `TIENDA_WEB_REVALIDAR_SECRETO` ya está en Vercel y Railway; la URL del aviso se
@@ -281,8 +281,8 @@ posible y rotarlos.
   (PR #67; 45 migraciones; Railway `f840e8ea`, panel `dpl_7zoEDjRcGGBKMoDh7GTHCqagVV1h`; reversa: Railway `f6a63405`, panel
   `dpl_EVSnsz2E2Yy25eP8UFWCDZjFMh5h`). Solo entra al panel quien está en `usuarios_empresa`: hoy la cuenta de Freddy, como dueño. Para
   sumar a alguien: su cuenta en Supabase (Authentication → Users → Add user) y el permiso en Parámetros → Tu negocio y tu equipo.
-- Dominio `azoshopec.com` (Spaceship, DNS básico): `www` y `@` son la tienda
-  pública (Vercel, otro proyecto) y el correo se reenvía por Spaceship: **no
+- Dominio `azoshopec.com` (Spaceship, DNS básico): `@` y `www` son la tienda
+  pública **nueva** (Vercel `azoshop-tienda` desde 2026-12-11, entrada 0.0.196; `www` redirige a `azoshopec.com`; el proyecto viejo `azo-shop-front-end` queda sin dominio, para volver atrás) y el correo se reenvía por Spaceship: **no
   tocar esos registros**. Para el panel: `app.azoshopec.com` → Vercel y
   `api.azoshopec.com` → Railway (en configuración, ver `PROGRESS.md` 0.0.50).
   **Vence el 2027-11-27** (registrado por 2 años) **sin renovación automática** (pendiente #26; verificado con Spaceship el 2026-11-02: antes figuraba por error 2026-11-27).
