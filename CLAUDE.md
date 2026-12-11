@@ -290,6 +290,9 @@ posible y rotarlos.
   (nombre, dirección, visible en la web, orden, activa) sobre `PATCH /categorias-producto/<id>`. La herramienta de F2b
   (0.0.198) se quitó por decisión de Freddy (la tienda vieja nunca tuvo clientes; 0.0.200) y la 047 borra su tabla: 47
   migraciones. Las direcciones viejas `/tienda/<id>` y `/product/<id>` van al catálogo (`tienda/next.config.ts`).
+- **Archivo de la tienda vieja (F5, migración 048) — 2026-12-11, 0.0.202:** tabla `archivo_tienda_vieja` con la copia
+  de pedidos, facturas, perfiles, direcciones y cuentas de la base vieja (una fila por tabla, con huella md5). Ningún código la
+  lee; se guarda por los comprobantes (SRI). 48 migraciones.
 - **Multiempresa paso 1 y equipo con permisos (F4, ADR-021, migración 045) — en producción desde 2026-12-10, 0.0.195**
   (PR #67; 45 migraciones; Railway `f840e8ea`, panel `dpl_7zoEDjRcGGBKMoDh7GTHCqagVV1h`; reversa: Railway `f6a63405`, panel
   `dpl_EVSnsz2E2Yy25eP8UFWCDZjFMh5h`). Solo entra al panel quien está en `usuarios_empresa`: hoy la cuenta de Freddy, como dueño. Para
