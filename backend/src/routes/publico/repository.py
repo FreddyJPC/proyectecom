@@ -167,6 +167,22 @@ class PublicoRepository:
                 productos = _filas(cur)
         return {"productos": productos, "categorias": [{"slug": c["slug"]} for c in PublicoRepository.categorias()]}
 
+    # ------------------------------------------------------------------ Enlaces de la tienda vieja (fase F2c)
+    @staticmethod
+    def slug_de_producto_viejo(id_viejo: str) -> Optional[str]:
+        """La dirección nueva de un producto de la tienda vieja que ya se trajo al panel, SOLO si hoy se ve en la web.
+        Si no se trajo, se borró o no está publicado: None (la tienda lleva al catálogo)."""
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select p.web_slug from tienda_vieja_productos t "
+                    "join productos_bot p on p.sku = t.producto_sku "
+                    f"where t.id_viejo = %s and t.estado = 'importado' and p.web_slug is not null and {_PUBLICADO}",
+                    (id_viejo, list(ESTADOS_VISIBLES)),
+                )
+                fila = cur.fetchone()
+        return fila[0] if fila else None
+
     # ------------------------------------------------------------------ «Seguir mi pedido» (fase F3)
     @staticmethod
     def venta_por_codigo(codigo: str) -> Optional[Dict[str, Any]]:

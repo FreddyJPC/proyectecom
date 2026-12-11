@@ -1,6 +1,6 @@
 "use client";
 
-import { FilePenLine, History, PackageOpen, PackagePlus, Settings2, TriangleAlert } from "lucide-react";
+import { FilePenLine, FolderOpen, History, PackageOpen, PackagePlus, Settings2, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -86,6 +86,11 @@ export function MisProductosTab({
           <Button asChild variant="outline" size="sm">
             <Link href="/catalogo/tienda-vieja">
               <History /> Traer de la tienda vieja
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/catalogo/categorias">
+              <FolderOpen /> Categorías
             </Link>
           </Button>
           <AjustesPreciosDialog

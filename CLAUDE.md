@@ -153,7 +153,7 @@ PostgreSQL 16 (`/usr/lib/postgresql/16/bin`):
    `WHATSAPP_WEBHOOK_VERIFY_TOKEN=token-secreto-de-prueba`, y
    `SUPABASE_DB_URL=postgresql://postgres@localhost:5433/postgres`.
 4. `python tools/apply_migrations.py` y luego `python -m pytest -q`
-   desde `backend/`. Estado actual: **3242 tests pasando**.
+   desde `backend/`. Estado actual: **3256 tests pasando**.
 
 **Interfaz (frontend)** — sistema de diseño definido en ADR-009
 - Colores y estados **solo con tokens** de `src/app/globals.css` (`bg-primary`,
@@ -281,6 +281,10 @@ posible y rotarlos.
   122 productos cargados; reversa: Railway `1a510279`, panel `dpl_7zoEDjRcGGBKMoDh7GTHCqagVV1h`): tabla
   `tienda_vieja_productos` (copia del catálogo viejo), rutas `/tienda-vieja` (solo dueño) y pantalla `/catalogo/tienda-vieja`.
   Las marcas y réplicas no se traen; las fotos las copia el panel al bucket. Extracción: `backend/tools/tienda_vieja_extraer.sql`.
+- **Enlaces viejos y pantalla de categorías (F2c, sin migración) — hecho en la rama el 2026-12-11, 0.0.199, SIN publicar:**
+  `GET /publico/viejo/<id>` da la dirección nueva de un producto traído de la tienda vieja (solo si hoy se ve en la web);
+  la tienda lo usa en `src/app/tienda/[id]` y `src/app/product/[id]` (308 a la ficha, 307 al catálogo si no). Ya no hace
+  falta llenar `tienda/redirecciones.ts` a mano. Panel: `/catalogo/categorias` (nombre, dirección, visible en la web, orden, activa).
 - **Multiempresa paso 1 y equipo con permisos (F4, ADR-021, migración 045) — en producción desde 2026-12-10, 0.0.195**
   (PR #67; 45 migraciones; Railway `f840e8ea`, panel `dpl_7zoEDjRcGGBKMoDh7GTHCqagVV1h`; reversa: Railway `f6a63405`, panel
   `dpl_EVSnsz2E2Yy25eP8UFWCDZjFMh5h`). Solo entra al panel quien está en `usuarios_empresa`: hoy la cuenta de Freddy, como dueño. Para

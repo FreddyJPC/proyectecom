@@ -600,8 +600,13 @@ const svgFoto = (ruta) => {
 let siguienteIdImagen = 1;
 let siguienteIdEntrega = 10;
 const nuevaImagen = (carpeta, orden, video = false) => { const storagePath = `${carpeta}/${video ? "video" : "foto"}-${siguienteIdImagen}.${video ? "mp4" : "jpg"}`; return { id: siguienteIdImagen++, url: urlFoto(storagePath), storagePath, orden, tipo: video ? "video" : "imagen" }; };
-const categorias = [{ id: 1, nombre: "Calzado", activo: true }, { id: 2, nombre: "Ropa", activo: true }, { id: 3, nombre: "Accesorios", activo: true }];
-let siguienteIdCategoria = 4;
+const categorias = [
+  { id: 1, nombre: "Calzado", activo: true, slug: "calzado", webVisible: true, orden: 1 },
+  { id: 2, nombre: "Ropa", activo: true, slug: "ropa", webVisible: true, orden: null },
+  { id: 3, nombre: "Accesorios", activo: true, slug: "accesorios", webVisible: false, orden: null },
+  { id: 4, nombre: "Temporada pasada", activo: false, slug: "temporada-pasada", webVisible: true, orden: null },
+];
+let siguienteIdCategoria = 5;
 const nombreCategoria = (id) => categorias.find((c) => c.id === id)?.nombre ?? null;
 const propio = (sku, nombre, estado, precio, costo, stock, extra = {}) => {
   const f = fichaBase(sku, nombre, estado, precio, null, null, stock, {
@@ -1359,14 +1364,27 @@ function manejarCategorias(req, res, p, send) {
   req.on("data", (c) => (raw += c));
   req.on("end", () => {
     const conteo = (id) => productosBot.filter((f) => f.categoriaId === id).length;
-    if (req.method === "GET") return send(categorias.map((c) => ({ ...c, productos: conteo(c.id) })));
+    if (req.method === "GET") {
+      const todas = new URL(req.url, "http://x").searchParams.get("incluirInactivas") === "true";
+      return send(categorias.filter((c) => todas || c.activo).map((c) => ({ ...c, productos: conteo(c.id) })));
+    }
     if (req.method === "POST") {
       const nombre = String((raw ? JSON.parse(raw) : {}).nombre || "").trim();
       if (!nombre) return send({ error: "Datos inválidos.", detalle: { nombre: ["Escribe el nombre de la categoría."] } }, 422);
       if (categorias.some((c) => c.nombre.toLowerCase() === nombre.toLowerCase())) return send({ error: `Ya existe la categoría «${nombre}».` }, 409);
-      const nueva = { id: siguienteIdCategoria++, nombre, activo: true };
+      const nueva = { id: siguienteIdCategoria++, nombre, activo: true, slug: nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), webVisible: true, orden: null };
       categorias.push(nueva);
       return send({ ...nueva, productos: 0 }, 201);
+    }
+    const m = p.match(/^\/categorias-producto\/(\d+)$/);
+    if (req.method === "PATCH" && m) {
+      const c = categorias.find((x) => x.id === Number(m[1]));
+      if (!c) return send({ error: `No existe la categoría ${m[1]}.` }, 404);
+      const d = raw ? JSON.parse(raw) : {};
+      if (d.slug !== undefined && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(d.slug)) return send({ error: "Datos inválidos.", detalle: { slug: ["Solo letras minúsculas sin tildes, números y guiones."] } }, 422);
+      if (d.slug && categorias.some((x) => x.id !== c.id && x.slug === d.slug)) return send({ error: `Ya existe una categoría con la dirección «${d.slug}».` }, 409);
+      for (const k of ["nombre", "activo", "slug", "webVisible", "orden"]) if (d[k] !== undefined) c[k] = d[k];
+      return send({ ...c, productos: conteo(c.id) });
     }
     send({ error: "mock: método no implementado" }, 405);
   });
@@ -1737,7 +1755,7 @@ const server = http.createServer((req, res) => {
     if (p === "/anuncios" || p.startsWith("/anuncios/")) return manejarAnuncios(req, res, p, send);
     if (p === "/leads" || p.startsWith("/leads/") || p.startsWith("/contactos/")) return manejarLeads(req, res, p, q, send);
     if (p.startsWith("/ventas/")) return manejarVentas(req, res, p, send);
-    if (p === "/categorias-producto") return manejarCategorias(req, res, p, send);
+    if (p === "/categorias-producto" || p.startsWith("/categorias-producto/")) return manejarCategorias(req, res, p, send);
     if (p === "/tienda-vieja" || p.startsWith("/tienda-vieja/")) return manejarTiendaVieja(req, res, p, send);
     if (p === "/cuentas-bancarias" || p.startsWith("/cuentas-bancarias/")) return manejarCuentas(req, res, p, send);
     if (p === "/sesion" || p === "/empresa" || p === "/equipo" || p.startsWith("/equipo/")) return manejarEquipo(req, res, p, send);

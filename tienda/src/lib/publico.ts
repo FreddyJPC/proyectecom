@@ -100,6 +100,26 @@ export async function leerMapa(): Promise<MapaDelSitio> {
   return (await pedir<MapaDelSitio>('/mapa')) ?? { productos: [], categorias: [] }
 }
 
+// ─── Enlaces de la tienda vieja (fase F2c) ───────────────────────────────────
+
+const PATRON_ID_VIEJO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+/**
+ * A qué ficha nueva lleva un enlace de la tienda vieja (`/tienda/<id>` o
+ * `/product/<id>`): la dirección `/p/<slug>` si ese producto se trajo al panel
+ * y hoy se ve en la web; si no, o si la API falla, null (se va al catálogo).
+ */
+export async function direccionDeProductoViejo(id: string): Promise<string | null> {
+  const limpio = id.trim().toLowerCase()
+  if (!PATRON_ID_VIEJO.test(limpio)) return null
+  try {
+    const datos = await pedir<{ slug: string }>(`/viejo/${limpio}`)
+    return datos && esSlugValido(datos.slug) ? `/p/${datos.slug}` : null
+  } catch {
+    return null
+  }
+}
+
 // ─── «Seguir mi pedido» (fase F3) ────────────────────────────────────────────
 
 const PATRON_CODIGO = /^[a-z0-9]{16,40}$/
