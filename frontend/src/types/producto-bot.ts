@@ -167,7 +167,16 @@ export type CrearProductoPropioInput = {
   entregas: OpcionEntregaInput[];
 };
 
-export type Categoria = { id: number; nombre: string; activo: boolean; productos: number };
+export type Categoria = {
+  id: number;
+  nombre: string;
+  activo: boolean;
+  productos: number;
+  /** Tienda web (migración 043): la dirección azoshopec.com/tienda?categoria=<slug>, si se ve y en qué orden. */
+  slug?: string | null;
+  webVisible?: boolean;
+  orden?: number | null;
+};
 
 /** Cuerpo del PATCH: solo viajan los campos que cambiaron. */
 export type EditarProductoBotInput = Partial<{

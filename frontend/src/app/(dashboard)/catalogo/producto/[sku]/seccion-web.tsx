@@ -123,8 +123,7 @@ export function SeccionWeb({ detalle, sinCambiosPendientes, onCambio }: { detall
           </ul>
           <InfoAviso>
             <p>
-              Por ahora azoshopec.com sigue mostrando su catálogo antiguo: empieza a leer estos datos cuando se conecte la tienda nueva (fase F2). Puedes ir marcando
-              los productos desde ya.
+              Los cambios llegan a azoshopec.com en unos segundos. La categoría del producto, su dirección y si se ve en la web se cambian en Catálogo → Categorías.
             </p>
           </InfoAviso>
         </InfoButton>

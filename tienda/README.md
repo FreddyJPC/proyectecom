@@ -16,7 +16,7 @@ carrito, ni base de datos propia: el cliente elige un producto y pide por WhatsA
 | `/api/revalidar` | Aviso del backend para borrar lo guardado al cambiar un producto |
 
 Las direcciones de la tienda vieja (`/store`, `/product/…`, `/tienda/<id>`, `/cart`, `/checkout`, `/login`,
-`/account/…`, `/admin/…`) redirigen a su equivalente: ver `next.config.ts` y `redirecciones.ts`.
+`/account/…`, `/admin/…`) redirigen a su equivalente: ver `next.config.ts`.
 
 ## Cómo se mantiene al día
 

@@ -1,7 +1,5 @@
 import type { NextConfig } from 'next'
 
-import { redireccionesDeProductosViejos } from './redirecciones'
-
 const FOTOS_LOCALES = process.env.TIENDA_FOTOS_LOCALES === '1'
 
 /**
@@ -33,8 +31,9 @@ const config: NextConfig = {
     return [
       // Flujo viejo de compra (ya no hay carrito ni checkout: se pide por WhatsApp).
       { source: '/store', destination: '/tienda', permanent: true },
-      // Fichas viejas (/tienda/<id> y /product/<id>): a su ficha nueva si se migró; si no, al catálogo.
-      ...redireccionesDeProductosViejos(),
+      // Fichas de la tienda anterior (/tienda/<id> y /product/<id>): al catálogo. Esos productos no se migran.
+      { source: '/tienda/:id', destination: '/tienda', permanent: true },
+      { source: '/product/:id', destination: '/tienda', permanent: true },
       { source: '/cart', destination: '/tienda', permanent: true },
       { source: '/checkout', destination: '/tienda', permanent: true },
       { source: '/order/:ruta*', destination: '/tienda', permanent: true },

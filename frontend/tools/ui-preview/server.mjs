@@ -600,8 +600,13 @@ const svgFoto = (ruta) => {
 let siguienteIdImagen = 1;
 let siguienteIdEntrega = 10;
 const nuevaImagen = (carpeta, orden, video = false) => { const storagePath = `${carpeta}/${video ? "video" : "foto"}-${siguienteIdImagen}.${video ? "mp4" : "jpg"}`; return { id: siguienteIdImagen++, url: urlFoto(storagePath), storagePath, orden, tipo: video ? "video" : "imagen" }; };
-const categorias = [{ id: 1, nombre: "Calzado", activo: true }, { id: 2, nombre: "Ropa", activo: true }, { id: 3, nombre: "Accesorios", activo: true }];
-let siguienteIdCategoria = 4;
+const categorias = [
+  { id: 1, nombre: "Calzado", activo: true, slug: "calzado", webVisible: true, orden: 1 },
+  { id: 2, nombre: "Ropa", activo: true, slug: "ropa", webVisible: true, orden: null },
+  { id: 3, nombre: "Accesorios", activo: true, slug: "accesorios", webVisible: false, orden: null },
+  { id: 4, nombre: "Temporada pasada", activo: false, slug: "temporada-pasada", webVisible: true, orden: null },
+];
+let siguienteIdCategoria = 5;
 const nombreCategoria = (id) => categorias.find((c) => c.id === id)?.nombre ?? null;
 const propio = (sku, nombre, estado, precio, costo, stock, extra = {}) => {
   const f = fichaBase(sku, nombre, estado, precio, null, null, stock, {
@@ -1308,65 +1313,33 @@ function manejarVentas(req, res, p, send) {
     return send(respuesta({ stockDevuelto: devuelto }));
   });
 }
-// ---------- Tienda vieja (fase F2, migración 046): espejo de backend/src/routes/tienda_vieja ----------
-const fotoVieja = (n) => `http://127.0.0.1:${PORT}/vieja/foto-${n}.png`;
-const tiendaVieja = [
-  { id: 1, nombre: "Baggy Jeans", descripcion: "Jean ancho de tiro alto.", categorias: ["Hombre", "Ropa"], variantes: "30, 32, 34", precio: "38.00", fotos: [fotoVieja(1), fotoVieja(2)], marca: null, motivo: null },
-  { id: 2, nombre: "Camiseta Oversize Acid Wash", descripcion: "Algodón lavado al ácido.", categorias: ["Hombre", "Ropa"], variantes: "S, M, L ($32.00), XL ($32.00)", precio: "30.00", fotos: [fotoVieja(3)], marca: null, motivo: null },
-  { id: 3, nombre: "Mrs.Taste BBQ", descripcion: "Salsa sin calorías.", categorias: ["Suplementos"], variantes: null, precio: "20.00", fotos: [fotoVieja(4)], marca: "revisar", motivo: "Es de la marca Mrs. Taste. Tráelo solo si es original y las fotos son tuyas o del proveedor." },
-  { id: 4, nombre: "Camiseta Nike Dri-Fit", descripcion: "Camiseta deportiva.", categorias: ["Ropa"], variantes: null, precio: "25.00", fotos: [fotoVieja(5)], marca: "bloqueado", motivo: "Lleva el nombre de Nike. Los productos de marca de terceros no pasan a la tienda nueva." },
-  { id: 5, nombre: "Shakers", descripcion: "Vaso mezclador.", categorias: ["Suplementos"], variantes: "Negro, Rosado ($25.00)", precio: "20.00", fotos: [], marca: null, motivo: null },
-  { id: 6, nombre: "Hoodie Gris Tennis (Unisex)", descripcion: "", categorias: ["Ropa"], variantes: "S, M, L, XL", precio: "27.00", fotos: [fotoVieja(6)], marca: null, motivo: null, estado: "descartado" },
-].map((x) => ({ estado: "pendiente", productoSku: null, productoNombre: null, productoEstado: null, actualizadoEn: null, actualizadoPor: null, ...x }));
-// PNG de 8x8 (gris): createImageBitmap del navegador no lee SVG, y el panel reduce cada foto antes de subirla.
-const PNG_VIEJA = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGOYtmAVVsQwtCQA3np4AQjRlTsAAAAASUVORK5CYII=", "base64");
-
-function manejarTiendaVieja(req, res, p, send) {
-  let raw = "";
-  req.on("data", (c) => (raw += c));
-  req.on("end", () => {
-    const body = raw ? JSON.parse(raw) : {};
-    if (p === "/tienda-vieja" && req.method === "GET") return send(tiendaVieja);
-    const m = p.match(/^\/tienda-vieja\/(\d+)\/(importar|descartar|recuperar)$/);
-    const fila = m && tiendaVieja.find((x) => x.id === Number(m[1]));
-    if (!fila) return send({ error: "Ese producto no está en la copia de la tienda vieja." }, 404);
-    if (m[2] === "descartar") {
-      if (fila.estado !== "pendiente") return send({ error: "Solo se descarta un producto que todavía no se trajo." }, 409);
-      fila.estado = "descartado"; return send(fila);
-    }
-    if (m[2] === "recuperar") {
-      if (fila.estado !== "descartado") return send({ error: "Solo se recupera un producto descartado." }, 409);
-      fila.estado = "pendiente"; return send(fila);
-    }
-    if (fila.estado !== "pendiente") return send({ error: "Ese producto ya está en el panel." }, 409);
-    if (fila.marca === "bloqueado") return send({ error: fila.motivo }, 422);
-    if (fila.marca === "revisar" && body.confirmoOriginal !== true) return send({ error: "Confirma que el producto es original y que las fotos son tuyas o del proveedor." }, 422);
-    const n = productosBot.filter((x) => x.proveedor === "propio").length + 1;
-    const f = propio(`PROP-${String(n).padStart(4, "0")}`, fila.nombre, "borrador", fila.precio, null, 0, {
-      descripcion: fila.descripcion || fila.nombre, variantes: fila.variantes, tiempoEntrega: "Te confirmamos el tiempo de entrega por WhatsApp según tu ciudad.",
-      metodosPago: ["contraentrega", "transferencia"], preguntasFrecuentes: null, temasNoResponder: null, maxUnidadesPorPedido: 1,
-      categoriaId: null, controlaStock: true, envioIncluido: true, costoFleteEstimado: null, actualizadoEn: new Date().toISOString(),
-    });
-    f.categoria = null; f.entregas = [];
-    f.historial.unshift({ accion: "creado", usuario: USER.email, cambios: { desde: "propio" }, creadoEn: new Date().toISOString() }); productosBot.unshift(f);
-    fila.estado = "importado"; fila.productoSku = f.sku; fila.productoNombre = f.nombre; fila.productoEstado = "borrador";
-    return send({ sku: f.sku, fotos: fila.fotos, fila }, 201);
-  });
-}
 
 function manejarCategorias(req, res, p, send) {
   let raw = "";
   req.on("data", (c) => (raw += c));
   req.on("end", () => {
     const conteo = (id) => productosBot.filter((f) => f.categoriaId === id).length;
-    if (req.method === "GET") return send(categorias.map((c) => ({ ...c, productos: conteo(c.id) })));
+    if (req.method === "GET") {
+      const todas = new URL(req.url, "http://x").searchParams.get("incluirInactivas") === "true";
+      return send(categorias.filter((c) => todas || c.activo).map((c) => ({ ...c, productos: conteo(c.id) })));
+    }
     if (req.method === "POST") {
       const nombre = String((raw ? JSON.parse(raw) : {}).nombre || "").trim();
       if (!nombre) return send({ error: "Datos inválidos.", detalle: { nombre: ["Escribe el nombre de la categoría."] } }, 422);
       if (categorias.some((c) => c.nombre.toLowerCase() === nombre.toLowerCase())) return send({ error: `Ya existe la categoría «${nombre}».` }, 409);
-      const nueva = { id: siguienteIdCategoria++, nombre, activo: true };
+      const nueva = { id: siguienteIdCategoria++, nombre, activo: true, slug: nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), webVisible: true, orden: null };
       categorias.push(nueva);
       return send({ ...nueva, productos: 0 }, 201);
+    }
+    const m = p.match(/^\/categorias-producto\/(\d+)$/);
+    if (req.method === "PATCH" && m) {
+      const c = categorias.find((x) => x.id === Number(m[1]));
+      if (!c) return send({ error: `No existe la categoría ${m[1]}.` }, 404);
+      const d = raw ? JSON.parse(raw) : {};
+      if (d.slug !== undefined && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(d.slug)) return send({ error: "Datos inválidos.", detalle: { slug: ["Solo letras minúsculas sin tildes, números y guiones."] } }, 422);
+      if (d.slug && categorias.some((x) => x.id !== c.id && x.slug === d.slug)) return send({ error: `Ya existe una categoría con la dirección «${d.slug}».` }, 409);
+      for (const k of ["nombre", "activo", "slug", "webVisible", "orden"]) if (d[k] !== undefined) c[k] = d[k];
+      return send({ ...c, productos: conteo(c.id) });
     }
     send({ error: "mock: método no implementado" }, 405);
   });
@@ -1737,8 +1710,7 @@ const server = http.createServer((req, res) => {
     if (p === "/anuncios" || p.startsWith("/anuncios/")) return manejarAnuncios(req, res, p, send);
     if (p === "/leads" || p.startsWith("/leads/") || p.startsWith("/contactos/")) return manejarLeads(req, res, p, q, send);
     if (p.startsWith("/ventas/")) return manejarVentas(req, res, p, send);
-    if (p === "/categorias-producto") return manejarCategorias(req, res, p, send);
-    if (p === "/tienda-vieja" || p.startsWith("/tienda-vieja/")) return manejarTiendaVieja(req, res, p, send);
+    if (p === "/categorias-producto" || p.startsWith("/categorias-producto/")) return manejarCategorias(req, res, p, send);
     if (p === "/cuentas-bancarias" || p.startsWith("/cuentas-bancarias/")) return manejarCuentas(req, res, p, send);
     if (p === "/sesion" || p === "/empresa" || p === "/equipo" || p.startsWith("/equipo/")) return manejarEquipo(req, res, p, send);
     if (p.startsWith("/inmuebles") || p.startsWith("/visitas") || p.startsWith("/numeros-whatsapp")) return manejarInmuebles(req, res, p, q, send);
@@ -1746,7 +1718,6 @@ const server = http.createServer((req, res) => {
     if (p.startsWith("/precios/")) return manejarPrecios(req, res, p, q, send);
     if (p.startsWith("/aprendizaje")) return manejarAprendizaje(req, res, p, q, send);
     // Imita Supabase Storage: las fotos públicas se leen por su enlace; subir y borrar archivos responde que sí.
-    if (p.startsWith("/vieja/")) { res.writeHead(200, { "Content-Type": "image/png", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" }); return res.end(PNG_VIEJA); }
     if (p.startsWith("/storage/v1/object/public/")) { res.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "no-store" }); return res.end(svgFoto(p)); }
     if (p.startsWith("/storage/v1/object/")) { req.on("data", () => {}); return req.on("end", () => send(req.method === "DELETE" ? [] : { Key: p.replace("/storage/v1/object/", ""), Id: "mock" })); }
     send({ error: "mock: ruta no implementada " + p }, 404);

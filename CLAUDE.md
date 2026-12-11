@@ -47,6 +47,15 @@ Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
 - Pronombres: neutros si no están dados.
 
 ## 4. Reglas que no se rompen
+**Calidad de lo que se construye (pedido por Freddy el 2026-12-11)**
+- En cada cosa que se desarrolle, aplicar las **mejores prácticas** en todo:
+  URLs limpias y estables, buena forma de servir el contenido (caché,
+  rendimiento, SEO), diseño **escalable**, y código **limpio, mantenible y
+  modular** (cada pieza con una sola responsabilidad, sin duplicar lógica).
+- No construir lo que no aporta: si algo no tiene uso real (por ejemplo, los
+  enlaces y productos de la tienda vieja, que nunca tuvo clientes), no se hace,
+  y si ya se hizo se quita en vez de mantenerlo.
+
 **Seguridad**
 - Nunca escribir valores de secretos en el repo, en commits, en la bitácora
   ni en el chat. Solo nombres de variables. `backend/.env` está ignorado por
@@ -153,7 +162,7 @@ PostgreSQL 16 (`/usr/lib/postgresql/16/bin`):
    `WHATSAPP_WEBHOOK_VERIFY_TOKEN=token-secreto-de-prueba`, y
    `SUPABASE_DB_URL=postgresql://postgres@localhost:5433/postgres`.
 4. `python tools/apply_migrations.py` y luego `python -m pytest -q`
-   desde `backend/`. Estado actual: **3242 tests pasando**.
+   desde `backend/`. Estado actual: **3195 tests pasando**.
 
 **Interfaz (frontend)** — sistema de diseño definido en ADR-009
 - Colores y estados **solo con tokens** de `src/app/globals.css` (`bg-primary`,
@@ -277,9 +286,10 @@ posible y rotarlos.
 - «Seguir mi pedido» (F3, migración 044, **en producción desde 2026-12-10, 0.0.193**): cada venta tiene `ventas.codigo_seguimiento` (al azar, único) y
   `GET /publico/seguimiento/<código>` arma lo que ve el cliente con lista blanca en
   `routes/publico/seguimiento.py` (nunca dirección, teléfono, cédula ni costos; `private, no-store`).
-- **Traer de la tienda vieja (F2b, migración 046) — hecho en la rama el 2026-12-11, 0.0.197, SIN publicar:** tabla
-  `tienda_vieja_productos` (copia del catálogo viejo), rutas `/tienda-vieja` (solo dueño) y pantalla `/catalogo/tienda-vieja`.
-  Las marcas y réplicas no se traen; las fotos las copia el panel al bucket. Extracción: `backend/tools/tienda_vieja_extraer.sql`.
+- **Pantalla «Categorías» (F2c) y retiro de «Traer de la tienda vieja» (migración 047) — 2026-12-11, 0.0.201:** `/catalogo/categorias`
+  (nombre, dirección, visible en la web, orden, activa) sobre `PATCH /categorias-producto/<id>`. La herramienta de F2b
+  (0.0.198) se quitó por decisión de Freddy (la tienda vieja nunca tuvo clientes; 0.0.200) y la 047 borra su tabla: 47
+  migraciones. Las direcciones viejas `/tienda/<id>` y `/product/<id>` van al catálogo (`tienda/next.config.ts`).
 - **Multiempresa paso 1 y equipo con permisos (F4, ADR-021, migración 045) — en producción desde 2026-12-10, 0.0.195**
   (PR #67; 45 migraciones; Railway `f840e8ea`, panel `dpl_7zoEDjRcGGBKMoDh7GTHCqagVV1h`; reversa: Railway `f6a63405`, panel
   `dpl_EVSnsz2E2Yy25eP8UFWCDZjFMh5h`). Solo entra al panel quien está en `usuarios_empresa`: hoy la cuenta de Freddy, como dueño. Para
