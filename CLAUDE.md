@@ -277,7 +277,8 @@ posible y rotarlos.
 - «Seguir mi pedido» (F3, migración 044, **en producción desde 2026-12-10, 0.0.193**): cada venta tiene `ventas.codigo_seguimiento` (al azar, único) y
   `GET /publico/seguimiento/<código>` arma lo que ve el cliente con lista blanca en
   `routes/publico/seguimiento.py` (nunca dirección, teléfono, cédula ni costos; `private, no-store`).
-- **Traer de la tienda vieja (F2b, migración 046) — hecho en la rama el 2026-12-11, 0.0.197, SIN publicar:** tabla
+- **Traer de la tienda vieja (F2b, migración 046) — en producción desde 2026-12-11, 0.0.198** (PR #68; 46 migraciones; Railway `111eb598`, panel `dpl_AAhfsm49VVAWKWiNeUNkyxrMBE1Q`;
+  122 productos cargados; reversa: Railway `1a510279`, panel `dpl_7zoEDjRcGGBKMoDh7GTHCqagVV1h`): tabla
   `tienda_vieja_productos` (copia del catálogo viejo), rutas `/tienda-vieja` (solo dueño) y pantalla `/catalogo/tienda-vieja`.
   Las marcas y réplicas no se traen; las fotos las copia el panel al bucket. Extracción: `backend/tools/tienda_vieja_extraer.sql`.
 - **Multiempresa paso 1 y equipo con permisos (F4, ADR-021, migración 045) — en producción desde 2026-12-10, 0.0.195**
