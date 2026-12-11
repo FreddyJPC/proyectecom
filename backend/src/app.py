@@ -41,6 +41,7 @@ from src.routes.productos import productos_bp
 from src.routes.productos_bot import productos_bot_bp
 from src.routes.productos_bot.sincronizacion import SincronizacionProductosService
 from src.routes.publico import publico_bp
+from src.routes.tienda_vieja import tienda_vieja_bp
 from src.routes.publico.servicio import memoria_publica
 from src.routes.ventas import ventas_bp
 from src.routes.webhooks import webhooks_bp
@@ -147,6 +148,7 @@ def create_app() -> Flask:
     app.register_blueprint(productos_bp)
     app.register_blueprint(productos_bot_bp)
     app.register_blueprint(publico_bp)
+    app.register_blueprint(tienda_vieja_bp)
     app.register_blueprint(metricas_bp)
     app.register_blueprint(meta_bp)
     app.register_blueprint(precios_bp)

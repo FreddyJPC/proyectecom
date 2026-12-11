@@ -153,7 +153,7 @@ PostgreSQL 16 (`/usr/lib/postgresql/16/bin`):
    `WHATSAPP_WEBHOOK_VERIFY_TOKEN=token-secreto-de-prueba`, y
    `SUPABASE_DB_URL=postgresql://postgres@localhost:5433/postgres`.
 4. `python tools/apply_migrations.py` y luego `python -m pytest -q`
-   desde `backend/`. Estado actual: **2929 tests pasando**.
+   desde `backend/`. Estado actual: **3242 tests pasando**.
 
 **Interfaz (frontend)** — sistema de diseño definido en ADR-009
 - Colores y estados **solo con tokens** de `src/app/globals.css` (`bg-primary`,
@@ -268,8 +268,8 @@ posible y rotarlos.
   se protege con su propio login de Supabase.
   Rediseño de UI (PR #2) **en producción** desde 2026-10-30; despliegue anterior
   `dpl_CnBrKTfkEWvBhHVukppr2T11cxnz` disponible para volver atrás.
-- Vercel: `azoshop-tienda` (`prj_H1ZXFYCXAyA9JK3H2f1cvJL8tTdS`, *Root Directory* `tienda`) **en producción sin
-  dominio** desde 2026-12-10 (0.0.191): `https://azoshop-tienda.vercel.app`, con *Vercel Authentication* (solo la
+- Vercel: `azoshop-tienda` (`prj_H1ZXFYCXAyA9JK3H2f1cvJL8tTdS`, *Root Directory* `tienda`) **en producción en
+  `https://azoshopec.com` desde 2026-12-11 (0.0.196)**; antes, sin dominio desde 2026-12-10 (0.0.191): `https://azoshop-tienda.vercel.app`, con *Vercel Authentication* (solo la
   abre la cuenta de Vercel de Freddy; los dominios propios quedan públicos). Solo se reconstruye si cambia
   `tienda/` (*Ignored Build Step*). El proxy de la sesión no deja entrar a `*.vercel.app`: revisar con
   `web_fetch_vercel_url`. `TIENDA_WEB_REVALIDAR_SECRETO` ya está en Vercel y Railway; la URL del aviso se
@@ -277,8 +277,15 @@ posible y rotarlos.
 - «Seguir mi pedido» (F3, migración 044, **en producción desde 2026-12-10, 0.0.193**): cada venta tiene `ventas.codigo_seguimiento` (al azar, único) y
   `GET /publico/seguimiento/<código>` arma lo que ve el cliente con lista blanca en
   `routes/publico/seguimiento.py` (nunca dirección, teléfono, cédula ni costos; `private, no-store`).
-- Dominio `azoshopec.com` (Spaceship, DNS básico): `www` y `@` son la tienda
-  pública (Vercel, otro proyecto) y el correo se reenvía por Spaceship: **no
+- **Traer de la tienda vieja (F2b, migración 046) — hecho en la rama el 2026-12-11, 0.0.197, SIN publicar:** tabla
+  `tienda_vieja_productos` (copia del catálogo viejo), rutas `/tienda-vieja` (solo dueño) y pantalla `/catalogo/tienda-vieja`.
+  Las marcas y réplicas no se traen; las fotos las copia el panel al bucket. Extracción: `backend/tools/tienda_vieja_extraer.sql`.
+- **Multiempresa paso 1 y equipo con permisos (F4, ADR-021, migración 045) — en producción desde 2026-12-10, 0.0.195**
+  (PR #67; 45 migraciones; Railway `f840e8ea`, panel `dpl_7zoEDjRcGGBKMoDh7GTHCqagVV1h`; reversa: Railway `f6a63405`, panel
+  `dpl_EVSnsz2E2Yy25eP8UFWCDZjFMh5h`). Solo entra al panel quien está en `usuarios_empresa`: hoy la cuenta de Freddy, como dueño. Para
+  sumar a alguien: su cuenta en Supabase (Authentication → Users → Add user) y el permiso en Parámetros → Tu negocio y tu equipo.
+- Dominio `azoshopec.com` (Spaceship, DNS básico): `@` y `www` son la tienda
+  pública **nueva** (Vercel `azoshop-tienda` desde 2026-12-11, entrada 0.0.196; `www` redirige a `azoshopec.com`; el proyecto viejo `azo-shop-front-end` queda sin dominio, para volver atrás) y el correo se reenvía por Spaceship: **no
   tocar esos registros**. Para el panel: `app.azoshopec.com` → Vercel y
   `api.azoshopec.com` → Railway (en configuración, ver `PROGRESS.md` 0.0.50).
   **Vence el 2027-11-27** (registrado por 2 años) **sin renovación automática** (pendiente #26; verificado con Spaceship el 2026-11-02: antes figuraba por error 2026-11-27).
@@ -300,7 +307,7 @@ posible y rotarlos.
   Parámetros del sistema: ya son 16 (nuevo `bot.max_fotos_por_envio`). Los 2 productos que
   había siguen siendo de Rocketfy. **Aún no se ha probado una venta propia real** (pendiente
   #61); las fotos por WhatsApp siguen apagadas (pendiente #58). Hay una sola cuenta en
-  Supabase Auth: no abrir el registro de usuarios (pendiente #65).
+  Supabase Auth: no abrir el registro de usuarios (el #65 se cerró en F4: ahora una cuenta nueva no entra sin permiso del dueño).
 - **Cancelar y cobrar ventas propias (ADR-012, desplegado 2026-11-08, PR #21):** migración 022
   (`ventas.cobrada_*`, `cancelada_*`, `ventas_lineas.stock_descontado`) aplicada en Supabase
   (22 migraciones). Botones «Marcar cobrada», «Deshacer cobro» y «Cancelar venta» en cada
