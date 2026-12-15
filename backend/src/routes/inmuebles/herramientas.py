@@ -441,7 +441,7 @@ class HerramientasInmuebles:
             f"Propiedad: {titulo_propiedad}\nCliente: {nombre or 'sin nombre'} · {self._cliente(conversacion)}"
             + (f"\nDijo: «{dicho}»" if dicho else "") + "\nAvisa para que salgan a recibirlo.",
         )
-        return "Ya avisaste. Dile que perfecto, que ya le avisas para que salgan a recibirlo."
+        return "Ya avisaste. Dile que perfecto, que ya le avisas a tu primo para que salga a recibirle (o «recibirla» si es mujer)."
 
     def _registrar(self, inmueble: dict, conversacion_id: int, tipo: str, detalle: Optional[str]) -> dict:
         conversacion = self._conversaciones.obtener_por_id(conversacion_id) or {}
