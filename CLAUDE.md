@@ -391,7 +391,7 @@ posible y rotarlos.
   2026-12-04 (PR #63, sin migración; 89 parámetros; Railway `0085e541`, Vercel `dpl_61sPDLEe…`; reversa: Railway `c3278af4`, Vercel
   `dpl_EfNygkNc…`).** La alerta y el vínculo automático necesitan encender `meta_anuncios` con los permisos `ads_read` (F0b). **No probado con
   la IA real.**
-- **Asistente de la casa de Sauces 8, versión 2 (entrada 0.0.205, migración **049**) — en despliegue 2026-12-15:** bienvenida fija del código, persona «Javier, hijo del dueño», ofertas al contacto del papá, interesados, visita «Esperando al cliente», horario 6:00–1:00 y paso al dueño en silencio. Camino B: atiende el número de Victoria; el anuncio de la casa aún apunta al número viejo.
+- **Asistente de la casa de Sauces 8, versión 2 (entradas 0.0.205 y 0.0.206) — DESPLEGADO 2026-12-15 (PR #71; migración **049** aplicada antes del código: 49 migraciones; Railway `eba817f6`, Vercel `dpl_EGHxLiGn…`; reversa: Railway `b487747b`, Vercel `dpl_Ao6NhBv5…`, las columnas nuevas no estorban al código viejo):** ficha `CASA-GYE-01` cargada y activa (los teléfonos solo en la base) y parámetros de la persona y de la confirmación de visita guardados. Camino B: atiende el número de Victoria, pero hoy no le llega nada (ningún anuncio ni número vinculado). **Falta la prueba con un teléfono real** y vincular el anuncio en Meta.
 - Código listo para desplegar: firma del webhook de WhatsApp, jobs bajo
   gunicorn (`ENABLE_SCHEDULER`), `gunicorn.conf.py`, `/health`.
 - **Pendiente:** crear el servicio en Railway y cargar variables, desplegar el
