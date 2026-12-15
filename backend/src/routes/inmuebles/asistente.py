@@ -15,6 +15,7 @@ from src.config.parametros import parametros
 from src.integrations.llm.contratos import AdjuntoLLM, MensajeLLM
 from src.integrations.llm.factory import get_llm_client
 from src.routes.whatsapp.conversation_service import VictoriaConversationService, _fecha_legible_ecuador, armar_instrucciones
+from src.routes.whatsapp.nombre_cliente import nombre_para_saludar
 
 from .herramientas import HERRAMIENTAS_INMUEBLES, HerramientasInmuebles
 from .logica import (
@@ -108,8 +109,15 @@ class AsistenteInmueblesService(VictoriaConversationService):
         return ficha_para_el_asistente(inmueble, cantidad)
 
     def _contexto_cliente(self, conversacion: dict) -> str:
-        nombre = conversacion.get("contacto_nombre") or conversacion.get("nombre_perfil")
-        lineas = [f"- Nombre en WhatsApp: {nombre}" if nombre else "- Nombre: no lo sabes todavía"]
+        # El nombre del perfil de WhatsApp puede ser un apodo, un negocio o un emoji (entrada 0.0.208): lo que claramente no
+        # es un nombre se descarta en el código; lo dudoso lo decide la IA con la regla de abajo.
+        nombre = nombre_para_saludar(conversacion.get("contacto_nombre") or conversacion.get("nombre_perfil"))
+        lineas = [
+            f"- Nombre de su perfil de WhatsApp: {nombre} (úsalo solo si parece el nombre de una persona; si parece un apodo, "
+            "un negocio o no estás seguro, no lo uses)"
+            if nombre
+            else "- Nombre: no lo sabes todavía (no lo inventes; pregúntalo solo cuando haga falta, p. ej. al anotar la visita)"
+        ]
         lineas.append("- Pedidos de visita:\n" + visitas_para_el_asistente(self._visitas.de_conversacion(conversacion["id"])))
         return "\n".join(lineas)
 

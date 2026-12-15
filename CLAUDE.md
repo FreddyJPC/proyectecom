@@ -125,7 +125,8 @@ Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
   habla en primera persona como la persona del parámetro (Javier, hijo del dueño) pero **nunca dice que es una persona**: si el cliente
   pregunta o insinúa que es un bot, **pasa al dueño en silencio**; todo paso al dueño es en silencio (sin despedida). La bienvenida la manda
   el CÓDIGO tal cual (ficha). Ante cualquier cifra u oferta no opina: pasa el «contacto para ofertas» de la ficha. Los teléfonos de la
-  ficha son datos personales: **solo en la base, nunca en el repositorio**. Horario de atención por parámetro (`inmuebles.hora_inicio/fin`).
+  ficha son datos personales: **solo en la base, nunca en el repositorio**. Horario de atención por parámetro (`inmuebles.hora_inicio/fin`). **Entrada 0.0.208:** si alguien escribe al número de Victoria por una propiedad, Victoria usa
+  `pasar_a_propiedades` y el asistente responde en el mismo turno; el nombre del perfil de WhatsApp pasa por `nombre_para_saludar`.
 
 **Código**
 - Cambios con tests. Seguir el patrón de capas existente
@@ -166,7 +167,7 @@ PostgreSQL 16 (`/usr/lib/postgresql/16/bin`):
    `WHATSAPP_WEBHOOK_VERIFY_TOKEN=token-secreto-de-prueba`, y
    `SUPABASE_DB_URL=postgresql://postgres@localhost:5433/postgres`.
 4. `python tools/apply_migrations.py` y luego `python -m pytest -q`
-   desde `backend/`. Estado actual: **3216 tests pasando**.
+   desde `backend/`. Estado actual: **3235 tests pasando**.
 
 **Interfaz (frontend)** — sistema de diseño definido en ADR-009
 - Colores y estados **solo con tokens** de `src/app/globals.css` (`bg-primary`,
@@ -391,7 +392,7 @@ posible y rotarlos.
   2026-12-04 (PR #63, sin migración; 89 parámetros; Railway `0085e541`, Vercel `dpl_61sPDLEe…`; reversa: Railway `c3278af4`, Vercel
   `dpl_EfNygkNc…`).** La alerta y el vínculo automático necesitan encender `meta_anuncios` con los permisos `ads_read` (F0b). **No probado con
   la IA real.**
-- **Asistente de la casa de Sauces 8, versión 2 (entrada 0.0.205, migración **049**) — en despliegue 2026-12-15:** bienvenida fija del código, persona «Javier, hijo del dueño», ofertas al contacto del papá, interesados, visita «Esperando al cliente», horario 6:00–1:00 y paso al dueño en silencio. Camino B: atiende el número de Victoria; el anuncio de la casa aún apunta al número viejo.
+- **Asistente de la casa de Sauces 8, versión 2 (entradas 0.0.205 y 0.0.206) — DESPLEGADO 2026-12-15 (PR #71; migración **049** aplicada antes del código: 49 migraciones; Railway `eba817f6`, Vercel `dpl_EGHxLiGn…`; reversa: Railway `b487747b`, Vercel `dpl_Ao6NhBv5…`, las columnas nuevas no estorban al código viejo):** ficha `CASA-GYE-01` cargada y activa (los teléfonos solo en la base) y parámetros de la persona y de la confirmación de visita guardados. Camino B: el anuncio de la casa ya está vinculado a la ficha y apunta al número de Victoria (entrada 0.0.207), pero está **pausado** y la cuenta en su límite de gasto. **Falta la prueba con un teléfono real** y reactivarlo.
 - Código listo para desplegar: firma del webhook de WhatsApp, jobs bajo
   gunicorn (`ENABLE_SCHEDULER`), `gunicorn.conf.py`, `/health`.
 - **Pendiente:** crear el servicio en Railway y cargar variables, desplegar el
