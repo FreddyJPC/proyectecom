@@ -100,7 +100,11 @@ Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
 - **Inmuebles (ADR-019):** las conversaciones de propiedades las atiende un asistente APARTE de Victoria
   (`routes/inmuebles/`): informa y anota visitas, nunca vende, negocia ni confirma una visita (la confirma el dueño en la
   Agenda). Quién atiende lo decide el anuncio o el número (`numeros_whatsapp`); la respuesta sale del mismo número
-  (`registro.para_conversacion`). Bitácora propia: `docs/BITACORA_INMUEBLES.md`.
+  (`registro.para_conversacion`). Bitácora propia: `docs/BITACORA_INMUEBLES.md`. **Versión 2 (entrada 0.0.190, casa de Sauces 8):**
+  habla en primera persona como la persona del parámetro (Javier, hijo del dueño) pero **nunca dice que es una persona**: si el cliente
+  pregunta o insinúa que es un bot, **pasa al dueño en silencio**; todo paso al dueño es en silencio (sin despedida). La bienvenida la manda
+  el CÓDIGO tal cual (ficha). Ante cualquier cifra u oferta no opina: pasa el «contacto para ofertas» de la ficha. Los teléfonos de la
+  ficha son datos personales: **solo en la base, nunca en el repositorio**. Horario de atención por parámetro (`inmuebles.hora_inicio/fin`).
 
 **Código**
 - Cambios con tests. Seguir el patrón de capas existente
@@ -141,7 +145,7 @@ PostgreSQL 16 (`/usr/lib/postgresql/16/bin`):
    `WHATSAPP_WEBHOOK_VERIFY_TOKEN=token-secreto-de-prueba`, y
    `SUPABASE_DB_URL=postgresql://postgres@localhost:5433/postgres`.
 4. `python tools/apply_migrations.py` y luego `python -m pytest -q`
-   desde `backend/`. Estado actual: **2929 tests pasando**.
+   desde `backend/`. Estado actual: **2950 tests pasando**.
 
 **Interfaz (frontend)** — sistema de diseño definido en ADR-009
 - Colores y estados **solo con tokens** de `src/app/globals.css` (`bg-primary`,

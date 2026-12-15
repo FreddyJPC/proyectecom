@@ -1,5 +1,9 @@
 # Plan de desarrollo: el asistente de la casa de Sauces 8 (versión 2 del módulo Inmuebles)
 
+> **Avance (2026-12-15):** Fases 1, 2 y 3 **hechas** (entrada 0.0.190: migración 043, backend, panel; 2950 tests; lint, build y
+> accesibilidad sin violaciones). Fase 5: pruebas automáticas hechas; **la prueba con la IA real quedó pendiente** (la clave de
+> pruebas del entorno está vencida). Pendientes: Fases 0, 4, 6 y 7 (con Freddy).
+
 > Escrito el 2026-12-15, después de que Freddy (Javier Paguay) dio toda la información de la casa y las reglas
 > (`docs/INMUEBLE_CASA_SAUCES8.md`). Este plan es para que Claude lo siga paso a paso. Al cerrar cada fase se marca aquí,
 > se anota en `docs/BITACORA_INMUEBLES.md` y se hace commit y push. **Nada se despliega sin el visto bueno de Freddy.**
