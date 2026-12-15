@@ -12,13 +12,15 @@ TIPOS = ("casa", "departamento", "terreno", "local", "oficina", "bodega", "otro"
 OPERACIONES = ("venta", "alquiler")
 ESTADOS_INMUEBLE = ("borrador", "activo", "pausado", "vendido", "archivado")
 USOS = ("residencial", "comercial", "mixto")
-ESTADOS_VISITA = ("solicitada", "confirmada", "realizada", "no_asistio", "cancelada")
+ESTADOS_VISITA = ("por_definir", "solicitada", "confirmada", "realizada", "no_asistio", "cancelada")
+TIPOS_INTERES = ("oferta", "financiamiento", "corredor", "llamada")
 
 NOMBRE_TIPO = {
     "casa": "Casa", "departamento": "Departamento", "terreno": "Terreno", "local": "Local comercial", "oficina": "Oficina",
     "bodega": "Bodega", "otro": "Propiedad",
 }
 NOMBRE_ESTADO_VISITA = {
+    "por_definir": "el cliente quedó en confirmar qué día y a qué hora",
     "solicitada": "pedida por el cliente, falta confirmar día y hora",
     "confirmada": "confirmada",
     "realizada": "ya se realizó",
@@ -29,11 +31,12 @@ NOMBRE_ESTADO_VISITA = {
 # Por qué estados puede pasar una visita. El asistente solo crea «solicitada»; todo lo demás lo hace el dueño desde la agenda.
 # Las finales se pueden corregir entre sí (un error al marcar) y una cancelada se puede volver a pedir.
 TRANSICIONES_VISITA = {
-    "solicitada": {"confirmada", "cancelada"},
+    "por_definir": {"solicitada", "confirmada", "cancelada"},
+    "solicitada": {"por_definir", "confirmada", "cancelada"},
     "confirmada": {"confirmada", "realizada", "no_asistio", "cancelada"},
     "realizada": {"no_asistio", "cancelada"},
     "no_asistio": {"realizada", "cancelada"},
-    "cancelada": {"solicitada", "confirmada"},
+    "cancelada": {"por_definir", "solicitada", "confirmada"},
 }
 
 _DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
@@ -97,6 +100,10 @@ def coordenadas(inmueble: Dict[str, Any]) -> Optional[tuple]:
 
 
 def enlace_mapa(inmueble: Dict[str, Any]) -> Optional[str]:
+    """El enlace de Google Maps que pegó el dueño en la ficha (migración 049); si no hay, uno armado con las coordenadas."""
+    guardado = (inmueble.get("enlace_mapa") or "").strip()
+    if guardado:
+        return guardado
     c = coordenadas(inmueble)
     return f"https://maps.google.com/?q={c[0]},{c[1]}" if c else None
 
@@ -113,21 +120,27 @@ def _linea(etiqueta: str, valor: Any) -> Optional[str]:
 
 
 def precio_para_el_asistente(inmueble: Dict[str, Any]) -> str:
-    """Qué puede decir del precio. Lo decide el dueño en la ficha: decirlo o no, y si es negociable."""
+    """Qué puede decir del precio. Lo decide el dueño en la ficha: decirlo o no, y si es negociable. Las ofertas y todo tema de
+    dinero van a quien negocia (`contacto_ofertas`, migración 049) o, si no hay, al dueño."""
+    con_contacto = bool((inmueble.get("contacto_ofertas") or "").strip())
+    a_quien = (
+        "usa pasar_contacto_para_ofertas (le das el contacto de quien ve esos temas)" if con_contacto else "usa pasar_al_dueno"
+    )
     if not inmueble.get("mostrar_precio") or inmueble.get("precio") is None:
-        return (
-            "- Precio: NO lo digas. Si el cliente lo pregunta, dile que el precio se lo indica el propietario y usa pasar_al_dueno "
-            "con el motivo «pregunta el precio»."
-        )
+        return f"- Precio: NO lo digas. Si el cliente lo pregunta, {a_quien}."
     base = f"- Precio: {dinero(inmueble['precio'])}"
     if inmueble.get("operacion") == "alquiler":
         base += " al mes"
     negociable = inmueble.get("precio_negociable")
+    regla = (
+        f" Ante CUALQUIER oferta o cifra («le ofrezco…», «¿en cuánto la deja?», «¿cuál es lo último?»), forma de pago, "
+        f"reserva, gastos de escritura o cualquier tema de dinero: no opines sobre la cifra (ni «es muy poco» ni «puede ser»), {a_quien}."
+    )
     if negociable is True:
-        return base + ". Es conversable: si el cliente quiere ofertar, toma nota de su oferta y usa pasar_al_dueno. Tú no aceptas ni rechazas ofertas."
+        return base + ". Si preguntan si es negociable: sí, es conversable, pero eso no significa aceptar ni rechazar ofertas." + regla
     if negociable is False:
-        return base + ". Es el precio final; si el cliente insiste en rebajarlo, usa pasar_al_dueno sin prometer nada."
-    return base + ". No digas si es negociable: si el cliente quiere ofertar o pide rebaja, usa pasar_al_dueno sin prometer nada."
+        return base + ". Es el precio final." + regla
+    return base + ". No digas si es negociable." + regla
 
 
 def ficha_para_el_asistente(inmueble: Dict[str, Any], cantidad_material: int = 0) -> str:
@@ -142,6 +155,7 @@ def ficha_para_el_asistente(inmueble: Dict[str, Any], cantidad_material: int = 0
         _linea("Sector", inmueble.get("sector")),
         _linea("Dirección", inmueble.get("direccion")),
         _linea("Cómo llegar", inmueble.get("referencia_llegada")),
+        _linea("Enlace de Google Maps (puedes pegarlo tal cual)", (inmueble.get("enlace_mapa") or "").strip() or None),
         "- Ubicación en el mapa: disponible (usa enviar_ubicacion para mandarla)" if coordenadas(inmueble) else None,
         _linea("Terreno", f"{_numero(inmueble['terreno_m2'])} m²" if inmueble.get("terreno_m2") is not None else None),
         _linea("Construcción", f"{_numero(inmueble['construccion_m2'])} m²" if inmueble.get("construccion_m2") is not None else None),
@@ -235,9 +249,50 @@ def texto_confirmacion(plantilla: str, visita: Dict[str, Any], inmueble: Dict[st
         "fecha": fecha_legible(momento),
         "hora": hora_legible(momento),
         "referencia": referencia or "",
+        "enlace": enlace_mapa(inmueble) or "",
     }
     texto = plantilla
     for clave, valor in valores.items():
         texto = texto.replace("{" + clave + "}", valor)
     # «Hola , …» si no se sabe el nombre: se limpia el espacio sobrante (respetando los saltos de línea).
     return "\n".join(" ".join(linea.split()) for linea in texto.replace(" ,", ",").splitlines()).strip()
+
+
+# -- Asistente de la casa (migración 049): saludo, bienvenida fija y horario de atención -----------------------------------
+
+def saludo_segun_hora(momento: datetime) -> str:
+    """«Buenos días» hasta las 11:59, «Buenas tardes» hasta las 18:59 y «Buenas noches» el resto (hora de Ecuador)."""
+    hora = en_ecuador(momento).hour
+    if 5 <= hora < 12:
+        return "Buenos días"
+    if 12 <= hora < 19:
+        return "Buenas tardes"
+    return "Buenas noches"
+
+
+def bienvenida_para_enviar(inmueble: Dict[str, Any], momento: datetime) -> Optional[str]:
+    """El mensaje fijo de bienvenida de la ficha, con {saludo} y {enlace} reemplazados. None si la ficha no tiene uno: entonces
+    el primer mensaje lo escribe la IA como siempre. El texto lo aprobó el dueño: el código no le cambia nada más."""
+    plantilla = (inmueble.get("mensaje_bienvenida") or "").strip()
+    if not plantilla:
+        return None
+    return plantilla.replace("{saludo}", saludo_segun_hora(momento)).replace("{enlace}", enlace_mapa(inmueble) or "").strip()
+
+
+def en_horario(hora: int, inicio: int, fin: int) -> bool:
+    """¿Se responde a esta hora (de Ecuador)? `fin` no se incluye y puede pasar la medianoche (6 y 1 = de 6:00 a 0:59).
+    Si inicio == fin, se responde siempre."""
+    if inicio == fin:
+        return True
+    if inicio < fin:
+        return inicio <= hora < fin
+    return hora >= inicio or hora < fin
+
+
+def proximo_inicio(momento: datetime, inicio: int) -> datetime:
+    """La próxima vez que da la hora de inicio (en hora de Ecuador), estrictamente después de `momento`."""
+    local = en_ecuador(momento)
+    candidato = local.replace(hour=inicio, minute=0, second=0, microsecond=0)
+    if candidato <= local:
+        candidato += timedelta(days=1)
+    return candidato

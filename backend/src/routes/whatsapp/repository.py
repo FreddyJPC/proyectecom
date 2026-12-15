@@ -473,6 +473,17 @@ class ColaMensajeRepository:
                 return dict(zip(cols, row))
 
     @staticmethod
+    def aplazar(cola_mensajes_id: int, no_antes_de) -> None:
+        """Fuera del horario de atención (asistente de inmuebles, migración 049): la tarea sigue «pendiente» y se procesa desde esa
+        hora. Si el proceso se reinicia antes, se recupera como siempre y se vuelve a aplazar."""
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update cola_mensajes set estado = 'pendiente', no_antes_de = %s where id = %s",
+                    (no_antes_de, cola_mensajes_id),
+                )
+
+    @staticmethod
     def marcar_procesando(cola_mensajes_id: int) -> None:
         with get_connection() as conn:
             with conn.cursor() as cur:

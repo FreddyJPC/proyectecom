@@ -1,11 +1,13 @@
 """
-Herramientas del asistente de inmuebles (módulo «Inmuebles», migración 037). Son pocas a propósito: el asistente INFORMA y toma
-pedidos de visita; no vende, no negocia, no crea pedidos ni toca Rocketfy.
+Herramientas del asistente de inmuebles (módulo «Inmuebles», migraciones 037 y 049). El asistente INFORMA, atiende interesados y
+organiza visitas; no vende, no negocia, no crea pedidos ni toca Rocketfy. Todo tema de dinero va a quien negocia (el contacto de
+la ficha) y todo lo que necesita a una persona pasa al dueño EN SILENCIO (docs/PLAN_ASISTENTE_CASA.md).
 
 Todo dato que sale hacia el cliente (coordenadas, URLs de fotos) sale de la base, nunca de lo que escriba el modelo: el modelo
 solo dice QUÉ propiedad (por su código) y QUÉ quiere hacer.
 """
 import logging
+from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
 
 from src.config.parametros import parametros
@@ -15,7 +17,7 @@ from src.routes.imagenes.logica import PREFIJO_FOTO, PREFIJO_VIDEO, TIPO_VIDEO, 
 from src.routes.whatsapp.repository import ConversacionRepository, MensajeRepository
 
 from .logica import coordenadas, enlace_mapa, ubicacion_corta
-from .repository import InmuebleRepository, MaterialInmuebleRepository, VisitaRepository
+from .repository import InmuebleRepository, InteresadoRepository, MaterialInmuebleRepository, VisitaRepository
 
 logger = logging.getLogger(__name__)
 
@@ -43,9 +45,10 @@ HERRAMIENTAS_INMUEBLES: List[HerramientaLLM] = [
     HerramientaLLM(
         nombre="solicitar_visita",
         descripcion=(
-            "Registra que el cliente QUIERE visitar la propiedad, con el día y la hora que prefiere en sus palabras. NO confirma la "
-            "visita: la confirma el propietario y luego se le avisa al cliente. Úsala cuando el cliente haya dicho que quiere ir y "
-            "cuándo le conviene (o que le da igual). Si ya la había pedido y cambia de día u hora, úsala otra vez: se actualiza."
+            "Registra que el cliente QUIERE visitar la propiedad. NO la confirma: la confirma quien enseña la propiedad y luego se "
+            "le avisa al cliente. Úsala cuando ya aceptó un día y una hora (o la hora concreta que le propusiste), o con "
+            "por_definir=true cuando quedó en avisar qué día y a qué hora («el fin de semana», «entre lunes y martes»). Si cambia "
+            "de día u hora, úsala otra vez: se actualiza."
         ),
         parametros={
             "type": "object",
@@ -54,25 +57,86 @@ HERRAMIENTAS_INMUEBLES: List[HerramientaLLM] = [
                 "nombre_cliente": {"type": "string", "description": "Su nombre, si lo dijo."},
                 "preferencia": {
                     "type": "string",
-                    "description": "El día y la hora que prefiere, tal como lo dijo («el sábado en la mañana», «cualquier día después de las 5»).",
+                    "description": "El día y la hora acordados («sábado 20 a las 5:30 p. m.»), o lo que dijo si quedó por definir («el fin de semana»).",
+                },
+                "por_definir": {
+                    "type": "boolean",
+                    "description": "true si el cliente todavía no dijo un día y una hora concretos y quedó en confirmar.",
                 },
                 "personas": {"type": "integer", "description": "Cuántas personas irían, si lo dijo."},
-                "nota": {"type": "string", "description": "Algo útil para el propietario (p. ej. «viene con su arquitecto»)."},
+                "nota": {"type": "string", "description": "Algo útil para el dueño (p. ej. «viene con su arquitecto»)."},
             },
             "required": ["codigo", "preferencia"],
         },
     ),
     HerramientaLLM(
-        nombre="pasar_al_dueno",
+        nombre="cancelar_visita",
+        descripcion="El cliente ya no puede ir o cancela la visita que había pedido. Avisa al dueño.",
+        parametros={
+            "type": "object",
+            "properties": {"codigo": _CODIGO, "motivo": {"type": "string", "description": "Lo que dijo el cliente, en una frase."}},
+            "required": ["codigo"],
+        },
+    ),
+    HerramientaLLM(
+        nombre="avisar_llegada",
         descripcion=(
-            "Pasa la conversación al propietario. Úsala cuando el cliente pregunte algo que no está en la ficha, haga una oferta o "
-            "pida rebaja, pregunte por financiamiento, papeles o algo delicado, pida hablar con una persona, o cuando no entiendas "
-            "qué quiere después de dos intentos. Después dile al cliente que el propietario le escribirá."
+            "El cliente escribe que ya está llegando o que ya llegó a la visita. Avisa al dueño de inmediato para que salgan a "
+            "recibirlo."
+        ),
+        parametros={
+            "type": "object",
+            "properties": {"codigo": _CODIGO, "lo_que_dijo": {"type": "string", "description": "Lo que escribió el cliente."}},
+            "required": ["codigo"],
+        },
+    ),
+    HerramientaLLM(
+        nombre="pasar_contacto_para_ofertas",
+        descripcion=(
+            "Para CUALQUIER oferta o cifra, forma de pago, reserva, gastos o tema de dinero: te da el contacto de quien ve esos "
+            "temas para que se lo pases al cliente con tus palabras. Tú nunca opinas sobre la cifra."
         ),
         parametros={
             "type": "object",
             "properties": {
-                "motivo": {"type": "string", "description": "Qué necesita el cliente, en una frase, para que el propietario lo entienda sin leer todo."},
+                "codigo": _CODIGO,
+                "detalle": {"type": "string", "description": "Lo que propuso o preguntó el cliente («ofrece 70 mil», «pregunta si es lo último»)."},
+            },
+            "required": ["codigo"],
+        },
+    ),
+    HerramientaLLM(
+        nombre="anotar_interes",
+        descripcion=(
+            "Anota a un cliente que pregunta por financiamiento (BIESS, crédito hipotecario, crédito de banco, pagos a plazos) o a "
+            "un corredor, agente o inmobiliaria que ofrece vender la propiedad. Te dice qué responder."
+        ),
+        parametros={
+            "type": "object",
+            "properties": {
+                "codigo": _CODIGO,
+                "tipo": {"type": "string", "enum": ["financiamiento", "corredor"]},
+                "detalle": {"type": "string", "description": "Lo que dijo, en una frase («pregunta si acepta BIESS»)."},
+            },
+            "required": ["codigo", "tipo"],
+        },
+    ),
+    HerramientaLLM(
+        nombre="dar_telefono_para_llamar",
+        descripcion="SOLO si el cliente pide llamar o que le llamen: te da el número al que puede llamar.",
+        parametros={"type": "object", "properties": {"codigo": _CODIGO}, "required": ["codigo"]},
+    ),
+    HerramientaLLM(
+        nombre="pasar_al_dueno",
+        descripcion=(
+            "Pasa la conversación al dueño EN SILENCIO: él la sigue. Úsala cuando el cliente pregunte algo que no está en la ficha, "
+            "se queje, pregunte o insinúe que le responde un bot o un sistema, o cuando no entiendas qué quiere después de dos "
+            "intentos. Después NO le escribes nada al cliente."
+        ),
+        parametros={
+            "type": "object",
+            "properties": {
+                "motivo": {"type": "string", "description": "Qué necesita el cliente, en una frase, para que el dueño lo entienda sin leer todo."},
             },
             "required": ["motivo"],
         },
@@ -93,6 +157,7 @@ class HerramientasInmuebles:
         mensajes: Optional[MensajeRepository] = None,
         canales=None,
         telegram=None,
+        interesados: Optional[InteresadoRepository] = None,
     ):
         self._inmuebles = inmuebles or InmuebleRepository()
         self._material = material or MaterialInmuebleRepository()
@@ -101,11 +166,17 @@ class HerramientasInmuebles:
         self._mensajes = mensajes or MensajeRepository()
         self._canales_fijo = canales
         self._telegram_fijo = telegram
+        self._interesados = interesados or InteresadoRepository()
         self._manejadores: Dict[str, Callable[[int, dict], str]] = {
             "enviar_ubicacion": self._enviar_ubicacion,
             "enviar_material": self._enviar_material,
             "solicitar_visita": self._solicitar_visita,
             "pasar_al_dueno": self._pasar_al_dueno,
+            "cancelar_visita": self._cancelar_visita,
+            "avisar_llegada": self._avisar_llegada,
+            "pasar_contacto_para_ofertas": self._pasar_contacto_para_ofertas,
+            "anotar_interes": self._anotar_interes,
+            "dar_telefono_para_llamar": self._dar_telefono_para_llamar,
         }
 
     # -- infraestructura --------------------------------------------------------------------------------------------------
@@ -136,6 +207,17 @@ class HerramientasInmuebles:
                     "y usa pasar_al_dueno si es importante."
                 )
         return ResultadoHerramienta(id_llamada=id_llamada, contenido=contenido)
+
+    def enviar_bienvenida(self, conversacion_id: int, texto: str) -> bool:
+        """El mensaje fijo de bienvenida (lo escribió el dueño): lo manda el CÓDIGO tal cual, no la IA. True si salió."""
+        conversacion = self._conversaciones.obtener_por_id(conversacion_id)
+        try:
+            self._canales().para_conversacion(conversacion).enviar_texto(conversacion["id_externo"], texto)
+        except Exception:
+            logger.warning("No se pudo enviar la bienvenida", exc_info=True, extra={"conversacion_id": conversacion_id})
+            return False
+        self._mensajes.crear(conversacion_id=conversacion_id, rol="bot", contenido=texto, tipo="texto", wamid=None)
+        return True
 
     def _propiedad(self, conversacion_id: int, entrada: dict) -> Optional[dict]:
         """La propiedad por su código; y queda anotada en la conversación (así el resto de la charla ya sabe de cuál se habla)."""
@@ -232,6 +314,8 @@ class HerramientasInmuebles:
         preferencia = str(entrada.get("preferencia") or "").strip()[:300]
         if not preferencia:
             return "Falta saber qué día y hora prefiere el cliente. Pregúntaselo antes de registrar la visita."
+        # Migración 049: «el fin de semana le visito» queda esperando que el cliente confirme día y hora.
+        estado_nuevo = "por_definir" if entrada.get("por_definir") is True else "solicitada"
         personas = entrada.get("personas")
         personas = int(personas) if isinstance(personas, (int, float)) and 1 <= int(personas) <= 50 else None
         nombre = (str(entrada.get("nombre_cliente") or "").strip() or None)
@@ -242,14 +326,14 @@ class HerramientasInmuebles:
         if abierta is not None and abierta["estado"] == "confirmada":
             # Ya estaba confirmada y el cliente quiere otro horario: vuelve a quedar por confirmar, con lo nuevo que pidió.
             visita = self._visitas.actualizar(abierta["id"], {
-                "estado": "solicitada", "preferencia_cliente": preferencia, "fecha_hora": None, "confirmada_en": None,
+                "estado": estado_nuevo, "preferencia_cliente": preferencia, "fecha_hora": None, "confirmada_en": None,
                 **({"nombre_cliente": nombre} if nombre else {}), **({"personas": personas} if personas else {}),
                 **({"notas": nota} if nota else {}),
             })
             cambio = True
         elif abierta is not None:
             visita = self._visitas.actualizar(abierta["id"], {
-                "preferencia_cliente": preferencia,
+                "estado": estado_nuevo, "preferencia_cliente": preferencia,
                 **({"nombre_cliente": nombre} if nombre else {}), **({"personas": personas} if personas else {}),
                 **({"notas": nota} if nota else {}),
             })
@@ -258,20 +342,28 @@ class HerramientasInmuebles:
             visita = self._visitas.crear({
                 "inmueble_id": inmueble["id"], "conversacion_id": conversacion_id, "contacto_id": conversacion.get("contacto_id"),
                 "nombre_cliente": nombre or conversacion.get("contacto_nombre") or conversacion.get("nombre_perfil"),
-                "telefono": conversacion.get("telefono"), "estado": "solicitada", "preferencia_cliente": preferencia,
+                "telefono": conversacion.get("telefono"), "estado": estado_nuevo, "preferencia_cliente": preferencia,
                 "personas": personas, "notas": nota, "creada_por": "asistente",
             })
             cambio = False
         self._avisar_visita(conversacion, inmueble, visita, cambio)
+        if estado_nuevo == "por_definir":
+            return (
+                "Anotado: queda esperando que el cliente confirme. Dile que está bien, que quedas atento a su confirmación: que te "
+                "avise qué día y a qué hora y le agendas. No le propongas tú un día."
+            )
         return (
-            "Pedido de visita registrado. Dile al cliente que el propietario le confirma el día y la hora en breve por este mismo "
-            "chat. NO le confirmes tú la visita ni le des una hora como segura."
+            "Pedido de visita registrado. Dile que le confirmas apenas te respondan (sin prometer un tiempo) y que, si tiene algún "
+            "cambio, te avise por aquí. NO le des la hora como segura."
         )
 
     def _avisar_visita(self, conversacion: dict, inmueble: dict, visita: dict, cambio: bool) -> None:
         try:
             cliente = etiqueta_de_cliente(conversacion.get("canal"), conversacion.get("id_externo"), conversacion.get("telefono"))
-            titulo = "🗓️ Cambio en un pedido de visita" if cambio else "🗓️ Pedido de visita nuevo"
+            if visita.get("estado") == "por_definir":
+                titulo = "🗓️ Visita por definir (el cliente quedó en confirmar)"
+            else:
+                titulo = "🗓️ Cambio en un pedido de visita" if cambio else "🗓️ Pedido de visita nuevo"
             detalle = (
                 f"Propiedad: {inmueble['titulo']} ({inmueble['codigo']})\n"
                 f"Cliente: {visita.get('nombre_cliente') or 'sin nombre'} · {cliente}\n"
@@ -299,7 +391,120 @@ class HerramientasInmuebles:
             )
         except Exception:
             logger.exception("No se pudo avisar por Telegram del paso al propietario")
+        # En silencio (pedido de Javier, 2026-12-15): el cliente no recibe «le paso con alguien»; el dueño sigue la conversación.
+        return "Listo: el dueño ya tiene la conversación y la sigue él. NO le escribas nada más al cliente."
+
+    # -- migración 049: visitas, dinero, interesados y llamadas ---------------------------------------------------------------
+
+    def _visita_abierta(self, conversacion_id: int, entrada: dict):
+        inmueble = self._propiedad(conversacion_id, entrada)
+        if inmueble is None:
+            conversacion = self._conversaciones.obtener_por_id(conversacion_id) or {}
+            inmueble = self._inmuebles.obtener(conversacion["inmueble_id"]) if conversacion.get("inmueble_id") else None
+        if inmueble is None:
+            return None, None
+        return inmueble, self._visitas.abierta_de(conversacion_id, inmueble["id"])
+
+    def _cliente(self, conversacion: dict) -> str:
+        return etiqueta_de_cliente(conversacion.get("canal"), conversacion.get("id_externo"), conversacion.get("telefono"))
+
+    def _aviso(self, titulo: str, detalle: str) -> None:
+        try:
+            self._telegram().notificar_aviso(titulo, detalle)
+        except Exception:
+            logger.exception("No se pudo avisar por Telegram (%s)", titulo)
+
+    def _cancelar_visita(self, conversacion_id: int, entrada: dict) -> str:
+        inmueble, visita = self._visita_abierta(conversacion_id, entrada)
+        if visita is None:
+            return "No hay una visita pendiente de este cliente. Respóndele con naturalidad."
+        motivo = (str(entrada.get("motivo") or "").strip()[:300] or "El cliente canceló por WhatsApp")
+        self._visitas.actualizar(visita["id"], {"estado": "cancelada", "motivo_cancelacion": motivo})
+        conversacion = self._conversaciones.obtener_por_id(conversacion_id) or {}
+        self._aviso(
+            "❌ Visita cancelada por el cliente",
+            f"Propiedad: {inmueble['titulo']} ({inmueble['codigo']})\nCliente: {visita.get('nombre_cliente') or 'sin nombre'} · "
+            f"{self._cliente(conversacion)}\nMotivo: {motivo}",
+        )
+        return "Anotado. Dile que no hay problema y que, si más adelante quiere verla, le avise por aquí."
+
+    def _avisar_llegada(self, conversacion_id: int, entrada: dict) -> str:
+        inmueble, visita = self._visita_abierta(conversacion_id, entrada)
+        conversacion = self._conversaciones.obtener_por_id(conversacion_id) or {}
+        if visita is not None:
+            self._visitas.actualizar(visita["id"], {"llego_en": datetime.now(timezone.utc)})
+        dicho = str(entrada.get("lo_que_dijo") or "").strip()[:200]
+        titulo_propiedad = f"{inmueble['titulo']} ({inmueble['codigo']})" if inmueble else "una propiedad"
+        nombre = (visita or {}).get("nombre_cliente") or conversacion.get("contacto_nombre") or conversacion.get("nombre_perfil")
+        self._aviso(
+            "🚶 ¡El cliente está llegando a la visita!",
+            f"Propiedad: {titulo_propiedad}\nCliente: {nombre or 'sin nombre'} · {self._cliente(conversacion)}"
+            + (f"\nDijo: «{dicho}»" if dicho else "") + "\nAvisa para que salgan a recibirlo.",
+        )
+        return "Ya avisaste. Dile que perfecto, que ya le avisas a tu primo para que salga a recibirle (o «recibirla» si es mujer)."
+
+    def _registrar(self, inmueble: dict, conversacion_id: int, tipo: str, detalle: Optional[str]) -> dict:
+        conversacion = self._conversaciones.obtener_por_id(conversacion_id) or {}
+        try:
+            self._interesados.registrar(inmueble["id"], conversacion_id, conversacion.get("contacto_id"), tipo, detalle)
+        except Exception:
+            logger.exception("No se pudo anotar al interesado (%s)", tipo, extra={"conversacion_id": conversacion_id})
+        return conversacion
+
+    def _pasar_contacto_para_ofertas(self, conversacion_id: int, entrada: dict) -> str:
+        inmueble = self._propiedad(conversacion_id, entrada)
+        if inmueble is None:
+            return self._no_encontrada()
+        contacto = (inmueble.get("contacto_ofertas") or "").strip()
+        if not contacto:
+            return "Para este tema no hay un contacto en la ficha: usa pasar_al_dueno."
+        detalle = str(entrada.get("detalle") or "").strip()[:300] or None
+        conversacion = self._registrar(inmueble, conversacion_id, "oferta", detalle)
+        self._aviso(
+            "💰 Un interesado pidió hablar de precio",
+            f"Propiedad: {inmueble['titulo']} ({inmueble['codigo']})\nCliente: "
+            f"{conversacion.get('contacto_nombre') or conversacion.get('nombre_perfil') or 'sin nombre'} · {self._cliente(conversacion)}"
+            + (f"\nDijo: {detalle}" if detalle else "") + "\nSe le pasó el contacto para negociar.",
+        )
         return (
-            "Listo: el propietario ya tiene la conversación. Despídete en una frase diciéndole al cliente que el propietario le "
-            "escribirá por este mismo chat. Este es tu último mensaje."
+            f"Pásale con tus palabras este contacto, tal cual está: «{contacto}». Sin opinar sobre su cifra: dile que con esa "
+            "persona puede ver los temas de ofertas y precio, y que si no le contesta, te avise para indicarle que está intentando "
+            "comunicarse."
+        )
+
+    def _anotar_interes(self, conversacion_id: int, entrada: dict) -> str:
+        inmueble = self._propiedad(conversacion_id, entrada)
+        if inmueble is None:
+            return self._no_encontrada()
+        tipo = entrada.get("tipo")
+        if tipo not in ("financiamiento", "corredor"):
+            return "tipo debe ser «financiamiento» o «corredor»."
+        detalle = str(entrada.get("detalle") or "").strip()[:300] or None
+        conversacion = self._registrar(inmueble, conversacion_id, tipo, detalle)
+        if tipo == "corredor":
+            self._aviso(
+                "🏢 Un corredor o inmobiliaria escribió",
+                f"Propiedad: {inmueble['titulo']} ({inmueble['codigo']})\nContacto: {self._cliente(conversacion)}"
+                + (f"\nDijo: {detalle}" if detalle else ""),
+            )
+            return (
+                "Anotado. Respóndele con amabilidad que por el momento no estamos interesados y que, si en el futuro lo "
+                "necesitamos, nos contactamos. Sigue las preguntas frecuentes de la ficha si dicen algo más."
+            )
+        return (
+            "Anotado como interesado con financiamiento. Respóndele lo que dicen las preguntas frecuentes de la ficha sobre "
+            "financiamiento; si no dicen nada, usa pasar_al_dueno."
+        )
+
+    def _dar_telefono_para_llamar(self, conversacion_id: int, entrada: dict) -> str:
+        inmueble = self._propiedad(conversacion_id, entrada)
+        if inmueble is None:
+            return self._no_encontrada()
+        telefono = (inmueble.get("telefono_llamadas") or "").strip()
+        if not telefono:
+            return "No hay un número para llamadas en la ficha: dile que por aquí con gusto le responde todo por mensaje."
+        self._registrar(inmueble, conversacion_id, "llamada", None)
+        return (
+            "Dile que por aquí, por mensaje, con gusto le respondes todo; y que si necesita llamar, a este número no se puede: que "
+            f"llame al {telefono}."
         )

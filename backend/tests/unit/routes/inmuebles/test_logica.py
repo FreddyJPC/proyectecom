@@ -142,3 +142,42 @@ def test_visitas_para_el_asistente():
     assert "confirmada, el sábado 28 de noviembre a las 10:00" in texto
     assert "falta confirmar día y hora (pidió: el lunes)" in texto
     assert visitas_para_el_asistente([]) == "(todavía no ha pedido ninguna visita)"
+
+
+# -- Asistente de la casa (migración 049, entrada 0.0.205) ------------------------------------------------------------------
+
+def test_horario_que_cruza_la_medianoche():
+    from src.routes.inmuebles.logica import en_horario
+
+    assert en_horario(6, 6, 1) and en_horario(23, 6, 1) and en_horario(0, 6, 1)
+    assert not en_horario(1, 6, 1) and not en_horario(5, 6, 1)
+    assert en_horario(3, 8, 8)  # igual = siempre
+    assert en_horario(9, 8, 18) and not en_horario(18, 8, 18)
+
+
+def test_proximo_inicio_y_saludo():
+    from datetime import datetime
+
+    from src.routes.inmuebles.logica import ZONA_ECUADOR, proximo_inicio, saludo_segun_hora
+
+    tres = datetime(2026, 12, 15, 3, 0, tzinfo=ZONA_ECUADOR)
+    assert proximo_inicio(tres, 6) == datetime(2026, 12, 15, 6, 0, tzinfo=ZONA_ECUADOR)
+    assert proximo_inicio(datetime(2026, 12, 15, 6, 0, tzinfo=ZONA_ECUADOR), 6).day == 16
+    assert saludo_segun_hora(datetime(2026, 12, 15, 9, 0, tzinfo=ZONA_ECUADOR)) == "Buenos días"
+    assert saludo_segun_hora(datetime(2026, 12, 15, 15, 0, tzinfo=ZONA_ECUADOR)) == "Buenas tardes"
+    assert saludo_segun_hora(datetime(2026, 12, 15, 21, 0, tzinfo=ZONA_ECUADOR)) == "Buenas noches"
+
+
+def test_bienvenida_con_saludo_y_enlace():
+    from datetime import datetime
+
+    from src.routes.inmuebles.logica import ZONA_ECUADOR, bienvenida_para_enviar, texto_confirmacion
+
+    ficha = {"mensaje_bienvenida": "{saludo}, estimado. Ubicación: {enlace}", "enlace_mapa": "https://maps.app.goo.gl/x"}
+    assert bienvenida_para_enviar(ficha, datetime(2026, 12, 15, 20, 0, tzinfo=ZONA_ECUADOR)) == (
+        "Buenas noches, estimado. Ubicación: https://maps.app.goo.gl/x"
+    )
+    assert bienvenida_para_enviar({"mensaje_bienvenida": "  "}, datetime(2026, 12, 15, tzinfo=ZONA_ECUADOR)) is None
+    visita = {"fecha_hora": datetime(2026, 12, 20, 17, 30, tzinfo=ZONA_ECUADOR), "nombre_cliente": None}
+    texto = texto_confirmacion("Le esperamos el {fecha} a las {hora}. Ubicación: {enlace}", visita, {"titulo": "Casa", **ficha})
+    assert texto == "Le esperamos el domingo 20 de diciembre a las 17:30. Ubicación: https://maps.app.goo.gl/x"

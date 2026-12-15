@@ -79,7 +79,7 @@ def test_ciclo_completo_de_una_propiedad_y_su_agenda():
     r = c.put(f"/visitas/{visita['id']}/estado", json={"estado": "realizada"}, headers=AUTH_HEADER)
     assert r.get_json()["estado"] == "realizada"
     resumen = c.get("/visitas/resumen", headers=AUTH_HEADER).get_json()
-    assert set(resumen) == {"porConfirmar", "proximas", "hoy"}
+    assert set(resumen) == {"porConfirmar", "esperandoCliente", "proximas", "hoy"}
 
 
 @responses.activate
@@ -117,3 +117,29 @@ def test_numeros_y_asistente_de_una_conversacion():
     lista = c.get("/conversaciones?asistente=inmuebles", headers=AUTH_HEADER).get_json()
     fila = next(i for i in lista["items"] if i["id"] == conversacion["id"])
     assert fila["asistente"] == "inmuebles" and fila["productoInteres"] == "Casa"
+
+
+@responses.activate
+def test_ficha_con_bienvenida_telefonos_e_interesados():
+    """Migración 049: los campos nuevos de la ficha viajan por la API y la lista de interesados se filtra por tipo."""
+    from src.routes.inmuebles.repository import InteresadoRepository
+
+    mock_login_ok()
+    c = _cliente()
+    r = c.post("/inmuebles", json={
+        "codigo": CODIGO, "titulo": "Casa API", "mensajeBienvenida": "{saludo}, estimado.", "enlaceMapa": "https://maps.app.goo.gl/x",
+        "contactoOfertas": "mi papá, 0990000000", "telefonoLlamadas": "0990000001",
+    }, headers=AUTH_HEADER)
+    assert r.status_code == 201, r.get_json()
+    casa = r.get_json()
+    assert casa["mensajeBienvenida"] == "{saludo}, estimado." and casa["enlaceMapa"] == "https://maps.app.goo.gl/x"
+    assert casa["contactoOfertas"] == "mi papá, 0990000000" and casa["telefonoLlamadas"] == "0990000001"
+    assert c.put(f"/inmuebles/{casa['id']}", json={"enlaceMapa": "maps.app.goo.gl/x"}, headers=AUTH_HEADER).status_code == 422
+
+    InteresadoRepository.registrar(casa["id"], None, None, "financiamiento", "BIESS")
+    InteresadoRepository.registrar(casa["id"], None, None, "corredor", None)
+    todos = c.get(f"/inmuebles/{casa['id']}/interesados", headers=AUTH_HEADER).get_json()
+    assert {i["tipo"] for i in todos} == {"financiamiento", "corredor"}
+    solo = c.get(f"/inmuebles/{casa['id']}/interesados?tipo=financiamiento", headers=AUTH_HEADER).get_json()
+    assert [i["detalle"] for i in solo] == ["BIESS"]
+    assert c.get(f"/inmuebles/{casa['id']}/interesados?tipo=otro", headers=AUTH_HEADER).status_code == 400

@@ -20,6 +20,7 @@ import type { EstadoVisita, Visita } from "@/types/inmueble";
 
 /** Lo que se puede marcar desde cada estado (confirmar va aparte porque pide día y hora). */
 const MARCAS: Partial<Record<EstadoVisita, { estado: EstadoVisita; label: string }[]>> = {
+  por_definir: [{ estado: "cancelada", label: "Cancelar" }],
   solicitada: [{ estado: "cancelada", label: "Cancelar" }],
   confirmada: [
     { estado: "realizada", label: "Se realizó" },
@@ -49,7 +50,7 @@ export function TarjetaVisita({ visita, onCambio }: { visita: Visita; onCambio: 
   }
 
   const marcas = MARCAS[visita.estado] ?? [];
-  const puedeConfirmar = visita.estado === "solicitada" || visita.estado === "confirmada" || visita.estado === "cancelada";
+  const puedeConfirmar = ["por_definir", "solicitada", "confirmada", "cancelada"].includes(visita.estado);
 
   return (
     <article className="flex h-full flex-col gap-3 rounded-xl bg-card p-4 shadow-card ring-1 ring-border">
@@ -73,8 +74,13 @@ export function TarjetaVisita({ visita, onCambio }: { visita: Visita; onCambio: 
             </span>
           </Fila>
         ) : null}
+        {visita.llegoEn && (
+          <Fila icono={<CalendarCheck className="size-4" aria-hidden />} etiqueta="Llegó">
+            <span className="font-medium">Avisó a las {horaEcuador(visita.llegoEn)}</span>
+          </Fila>
+        )}
         {visita.preferenciaCliente && (
-          <Fila icono={<Clock className="size-4" aria-hidden />} etiqueta="Pidió">
+          <Fila icono={<Clock className="size-4" aria-hidden />} etiqueta={visita.estado === "por_definir" ? "Dijo" : "Pidió"}>
             «{visita.preferenciaCliente}»
           </Fila>
         )}

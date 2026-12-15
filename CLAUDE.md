@@ -121,7 +121,11 @@ Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
 - **Inmuebles (ADR-019):** las conversaciones de propiedades las atiende un asistente APARTE de Victoria
   (`routes/inmuebles/`): informa y anota visitas, nunca vende, negocia ni confirma una visita (la confirma el dueño en la
   Agenda). Quién atiende lo decide el anuncio o el número (`numeros_whatsapp`); la respuesta sale del mismo número
-  (`registro.para_conversacion`). Bitácora propia: `docs/BITACORA_INMUEBLES.md`.
+  (`registro.para_conversacion`). Bitácora propia: `docs/BITACORA_INMUEBLES.md`. **Versión 2 (entrada 0.0.205, casa de Sauces 8):**
+  habla en primera persona como la persona del parámetro (Javier, hijo del dueño) pero **nunca dice que es una persona**: si el cliente
+  pregunta o insinúa que es un bot, **pasa al dueño en silencio**; todo paso al dueño es en silencio (sin despedida). La bienvenida la manda
+  el CÓDIGO tal cual (ficha). Ante cualquier cifra u oferta no opina: pasa el «contacto para ofertas» de la ficha. Los teléfonos de la
+  ficha son datos personales: **solo en la base, nunca en el repositorio**. Horario de atención por parámetro (`inmuebles.hora_inicio/fin`).
 
 **Código**
 - Cambios con tests. Seguir el patrón de capas existente
@@ -162,7 +166,7 @@ PostgreSQL 16 (`/usr/lib/postgresql/16/bin`):
    `WHATSAPP_WEBHOOK_VERIFY_TOKEN=token-secreto-de-prueba`, y
    `SUPABASE_DB_URL=postgresql://postgres@localhost:5433/postgres`.
 4. `python tools/apply_migrations.py` y luego `python -m pytest -q`
-   desde `backend/`. Estado actual: **3195 tests pasando**.
+   desde `backend/`. Estado actual: **3216 tests pasando**.
 
 **Interfaz (frontend)** — sistema de diseño definido en ADR-009
 - Colores y estados **solo con tokens** de `src/app/globals.css` (`bg-primary`,
@@ -383,6 +387,11 @@ posible y rotarlos.
 - **Costo logístico por partes (entrada 0.0.183) — DESPLEGADO 2026-11-30 (PR #62; migración **042** aplicada antes del código: 42 migraciones;
   Railway `c3278af4`, Vercel `dpl_EfNygkNc…`; reversa: Railway `aec0d637`, Vercel `dpl_GL3aRdtX…`):** envío $7,50 + logística $1,74 + IVA 15 % =
   $10,63 por pedido; bodega por producto; costo real por pedido. **No probado con pedidos reales.**
+- **Agencia primero, combo siempre, alerta sin gasto, vínculo automático de anuncios y bodega solo anotada (entrada 0.0.187) — DESPLEGADO
+  2026-12-04 (PR #63, sin migración; 89 parámetros; Railway `0085e541`, Vercel `dpl_61sPDLEe…`; reversa: Railway `c3278af4`, Vercel
+  `dpl_EfNygkNc…`).** La alerta y el vínculo automático necesitan encender `meta_anuncios` con los permisos `ads_read` (F0b). **No probado con
+  la IA real.**
+- **Asistente de la casa de Sauces 8, versión 2 (entrada 0.0.205, migración **049**) — en despliegue 2026-12-15:** bienvenida fija del código, persona «Javier, hijo del dueño», ofertas al contacto del papá, interesados, visita «Esperando al cliente», horario 6:00–1:00 y paso al dueño en silencio. Camino B: atiende el número de Victoria; el anuncio de la casa aún apunta al número viejo.
 - Código listo para desplegar: firma del webhook de WhatsApp, jobs bajo
   gunicorn (`ENABLE_SCHEDULER`), `gunicorn.conf.py`, `/health`.
 - **Pendiente:** crear el servicio en Railway y cargar variables, desplegar el

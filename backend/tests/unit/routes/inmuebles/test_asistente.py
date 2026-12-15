@@ -99,7 +99,7 @@ class Visitas:
         return list(self.filas)
 
     def abierta_de(self, conversacion_id, inmueble_id):
-        return next((v for v in self.filas if v["estado"] in ("solicitada", "confirmada")), None)
+        return next((v for v in self.filas if v["estado"] in ("por_definir", "solicitada", "confirmada")), None)
 
     def crear(self, datos):
         fila = {"id": len(self.filas) + 1, "inmueble_codigo": "CASA-GYE-01", **datos}
@@ -142,7 +142,11 @@ def _armar(respuestas, *inmuebles, material=(), historial=None):
 
 def test_presentacion_sin_nombre_y_con_nombre():
     assert "No te presentas con un nombre" in presentacion("Sin nombre", "el propietario")
-    assert "Te llamas Sofía" in presentacion("Sofía", "el propietario")
+    assert "Eres Sofía" in presentacion("Sofía", "el propietario")
+    # Asistente de la casa (entrada 0.0.205): habla como Javier, el hijo del dueño.
+    texto = presentacion("Javier Paguay", "mi papá", "el hijo del dueño")
+    assert "Eres Javier Paguay, el hijo del dueño" in texto and "primera persona" in texto
+    assert "Eres Javier Paguay y" not in presentacion("Javier Paguay", "mi papá", "Ninguna")
 
 
 def test_una_sola_propiedad_activa_queda_asignada_y_su_ficha_va_en_las_instrucciones():
@@ -153,7 +157,10 @@ def test_una_sola_propiedad_activa_queda_asignada_y_su_ficha_va_en_las_instrucci
     assert "CASA-GYE-01" in system and "Frente al parque" in system
     assert "NO lo digas" in system  # el precio está oculto en esta ficha
     assert "Victoria" not in system and "AzoShop" not in system
-    assert llm.herramientas == ["enviar_ubicacion", "enviar_material", "solicitar_visita", "pasar_al_dueno"]
+    assert llm.herramientas == [
+        "enviar_ubicacion", "enviar_material", "solicitar_visita", "cancelar_visita", "avisar_llegada",
+        "pasar_contacto_para_ofertas", "anotar_interes", "dar_telefono_para_llamar", "pasar_al_dueno",
+    ]
     assert mensajes.filas[-1]["rol"] == "bot"
 
 
@@ -200,7 +207,7 @@ def test_pedido_de_visita_no_confirma_y_avisa_por_telegram():
     # Si cambia de idea, se actualiza la misma visita (no se crea otra).
     resultado = servicio._herramientas.ejecutar("solicitar_visita", 1, {"codigo": "CASA-GYE-01", "preferencia": "mejor el domingo"}, "y")
     assert len(visitas.filas) == 1 and visitas.filas[0]["preferencia_cliente"] == "mejor el domingo"
-    assert "NO le confirmes" in resultado.contenido
+    assert "NO le des la hora como segura" in resultado.contenido and "sin prometer un tiempo" in resultado.contenido
 
 
 def test_una_visita_confirmada_que_cambia_vuelve_a_por_confirmar():
@@ -216,13 +223,15 @@ def test_una_propiedad_vendida_no_agenda():
     assert "no está disponible" in resultado.contenido and visitas.filas == []
 
 
-def test_pasar_al_dueno_escala_y_corta():
-    servicio, llm, conversaciones, _, _, telegram, _ = _armar([
-        _usa("pasar_al_dueno", {"motivo": "Ofrece 70 mil"}), _texto("El propietario le escribe en breve."),
+def test_pasar_al_dueno_escala_en_silencio():
+    # Pedido de Javier (2026-12-15): nada de «le paso con alguien»; el cliente no recibe despedida y la IA no vuelve a escribir.
+    servicio, llm, conversaciones, mensajes, _, telegram, _ = _armar([
+        _usa("pasar_al_dueno", {"motivo": "Pregunta si es un bot"}), _texto("Le escribe el propietario."),
     ])
-    assert servicio.procesar_turno(1) == "El propietario le escribe en breve."
-    assert conversaciones.escaladas == [1]
-    assert telegram.notificar_escalado.call_args.args[2] == "Ofrece 70 mil"
+    assert servicio.procesar_turno(1) == ""
+    assert conversaciones.escaladas == [1] and len(llm.systems) == 1
+    assert telegram.notificar_escalado.call_args.args[2] == "Pregunta si es un bot"
+    assert all(f["rol"] != "bot" for f in mensajes.filas)
 
 
 def test_codigo_inventado():
@@ -230,11 +239,10 @@ def test_codigo_inventado():
     assert "No encontré" in servicio._herramientas.ejecutar("enviar_ubicacion", 1, {"codigo": "NO-EXISTE"}, "z").contenido
 
 
-def test_sin_texto_pasa_al_dueno_con_el_mensaje_del_parametro():
+def test_sin_texto_pasa_al_dueno_en_silencio():
     servicio, _, conversaciones, *_ = _armar([_texto("")])
-    texto = servicio.procesar_turno(1)
+    assert servicio.procesar_turno(1) == ""
     assert conversaciones.escaladas == [1]
-    assert "propietario" in texto.lower()
 
 
 def test_nada_sin_responder_no_hace_nada():
@@ -244,3 +252,102 @@ def test_nada_sin_responder_no_hace_nada():
     ])
     assert servicio.procesar_turno(1) == ""
     assert llm.systems == []
+
+
+# -- Asistente de la casa (migración 049, entrada 0.0.205) ------------------------------------------------------------------
+
+CASA_SAUCES = {
+    **CASA, "mostrar_precio": True, "precio": Decimal("98000.00"), "precio_negociable": True,
+    "mensaje_bienvenida": "{saludo}, estimado. La casa está en $98.000. Ubicación: {enlace}",
+    "enlace_mapa": "https://maps.app.goo.gl/ejemplo", "contacto_ofertas": "mi papá, al 0990000000 (contesta pasado las 8 p. m.)",
+    "telefono_llamadas": "0990000001",
+}
+
+
+class Interesados:
+    def __init__(self):
+        self.filas = []
+
+    def registrar(self, inmueble_id, conversacion_id, contacto_id, tipo, detalle):
+        self.filas.append((inmueble_id, conversacion_id, tipo, detalle))
+
+
+def _armar_casa(respuestas, historial=None):
+    servicio, llm, conversaciones, mensajes, canal, telegram, visitas = _armar(respuestas, CASA_SAUCES, historial=historial)
+    servicio._herramientas._interesados = Interesados()
+    return servicio, llm, conversaciones, mensajes, canal, telegram, visitas
+
+
+def test_primer_contacto_manda_la_bienvenida_tal_cual_y_la_ia_no_agrega_nada():
+    servicio, llm, _, mensajes, canal, *_ = _armar_casa([_texto("(nada)")])
+    assert servicio.procesar_turno(1) == ""
+    enviado = canal.enviar_texto.call_args.args[1]
+    assert enviado.endswith(", estimado. La casa está en $98.000. Ubicación: https://maps.app.goo.gl/ejemplo")
+    assert enviado.split(",")[0] in ("Buenos días", "Buenas tardes", "Buenas noches")
+    assert [f["rol"] for f in mensajes.filas] == ["cliente", "bot"] and mensajes.filas[-1]["contenido"] == enviado
+
+
+def test_primer_contacto_con_una_pregunta_extra_responde_aparte():
+    servicio, _, _, mensajes, canal, *_ = _armar_casa([_texto("No incluye parqueo, pero hay parqueos privados cerca.")])
+    assert servicio.procesar_turno(1) == "No incluye parqueo, pero hay parqueos privados cerca."
+    assert canal.enviar_texto.call_count == 1  # la bienvenida; la respuesta la envía el worker
+    assert [f["rol"] for f in mensajes.filas] == ["cliente", "bot", "bot"]
+
+
+def test_despues_del_primer_mensaje_no_vuelve_a_mandar_la_bienvenida():
+    historial = [
+        {"id": 1, "rol": "cliente", "contenido": "Hola", "tipo": "texto", "creado_en": None},
+        {"id": 2, "rol": "bot", "contenido": "bienvenida", "tipo": "texto", "creado_en": None},
+        {"id": 3, "rol": "cliente", "contenido": "¿Tiene patio?", "tipo": "texto", "creado_en": None},
+    ]
+    servicio, _, _, _, canal, *_ = _armar_casa([_texto("Sí, el departamento de abajo tiene patio.")], historial=historial)
+    servicio.procesar_turno(1)
+    canal.enviar_texto.assert_not_called()
+
+
+def test_la_regla_del_precio_lleva_las_ofertas_al_contacto():
+    from src.routes.inmuebles.logica import precio_para_el_asistente
+
+    texto = precio_para_el_asistente(CASA_SAUCES)
+    assert "98,000" in texto
+    assert "sí, es conversable" in texto and "pasar_contacto_para_ofertas" in texto and "no opines sobre la cifra" in texto
+
+
+def test_una_oferta_pasa_el_contacto_anota_y_avisa():
+    servicio, _, conversaciones, _, _, telegram, _ = _armar_casa([_texto("ok")])
+    resultado = servicio._herramientas.ejecutar("pasar_contacto_para_ofertas", 1, {"codigo": "CASA-GYE-01", "detalle": "ofrece 70 mil"}, "o")
+    assert "mi papá, al 0990000000" in resultado.contenido and "si no le contesta" in resultado.contenido
+    assert servicio._herramientas._interesados.filas == [(7, 1, "oferta", "ofrece 70 mil")]
+    titulo, detalle = telegram.notificar_aviso.call_args.args
+    assert "precio" in titulo and "ofrece 70 mil" in detalle
+    assert conversaciones.escaladas == []  # no es un paso al dueño: el asistente sigue atendiendo
+
+
+def test_financiamiento_se_anota_sin_avisar_y_corredor_avisa():
+    servicio, _, _, _, _, telegram, _ = _armar_casa([_texto("ok")])
+    h = servicio._herramientas
+    assert "interesado con financiamiento" in h.ejecutar("anotar_interes", 1, {"codigo": "CASA-GYE-01", "tipo": "financiamiento", "detalle": "BIESS"}, "a").contenido
+    telegram.notificar_aviso.assert_not_called()
+    assert "no estamos interesados" in h.ejecutar("anotar_interes", 1, {"codigo": "CASA-GYE-01", "tipo": "corredor"}, "b").contenido
+    assert "corredor" in telegram.notificar_aviso.call_args.args[0]
+    assert [f[2] for f in h._interesados.filas] == ["financiamiento", "corredor"]
+
+
+def test_pedir_llamar_da_el_telefono_de_la_ficha():
+    servicio, *_ = _armar_casa([_texto("ok")])
+    resultado = servicio._herramientas.ejecutar("dar_telefono_para_llamar", 1, {"codigo": "CASA-GYE-01"}, "l")
+    assert "llame al 0990000001" in resultado.contenido and "por mensaje" in resultado.contenido
+
+
+def test_dia_vago_queda_por_definir_y_cancelar_y_llegada_avisan():
+    servicio, _, _, _, _, telegram, visitas = _armar_casa([_texto("ok")])
+    h = servicio._herramientas
+    r = h.ejecutar("solicitar_visita", 1, {"codigo": "CASA-GYE-01", "preferencia": "el fin de semana", "por_definir": True}, "v")
+    assert visitas.filas[0]["estado"] == "por_definir" and "quedas atento a su confirmación" in r.contenido
+    assert "por definir" in telegram.notificar_aviso.call_args.args[0]
+    h.ejecutar("solicitar_visita", 1, {"codigo": "CASA-GYE-01", "preferencia": "sábado 20 a las 17:30"}, "v2")
+    assert len(visitas.filas) == 1 and visitas.filas[0]["estado"] == "solicitada"
+    h.ejecutar("avisar_llegada", 1, {"codigo": "CASA-GYE-01", "lo_que_dijo": "ya estoy afuera"}, "ll")
+    assert visitas.filas[0]["llego_en"] is not None and "llegando" in telegram.notificar_aviso.call_args.args[0]
+    h.ejecutar("cancelar_visita", 1, {"codigo": "CASA-GYE-01", "motivo": "le salió un viaje"}, "c")
+    assert visitas.filas[0]["estado"] == "cancelada" and "cancelada" in telegram.notificar_aviso.call_args.args[0]

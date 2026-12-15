@@ -19,7 +19,7 @@ const CAMPOS = [
   "codigo", "titulo", "tipo", "operacion", "precio", "ciudad", "sector", "direccion", "referenciaLlegada", "latitud", "longitud",
   "terrenoM2", "construccionM2", "frenteM", "fondoM", "pisos", "habitaciones", "banos", "parqueaderos", "uso", "descripcion",
   "caracteristicas", "servicios", "documentacion", "preguntasFrecuentes", "temasNoResponder", "horariosVisita", "encargadoVisitas",
-  "notasInternas",
+  "notasInternas", "mensajeBienvenida", "enlaceMapa", "contactoOfertas", "telefonoLlamadas",
 ] as const;
 type CampoTexto = (typeof CAMPOS)[number];
 type Valores = Record<CampoTexto, string> & { mostrarPrecio: boolean; precioNegociable: "si" | "no" | "dueno" };
@@ -193,6 +193,12 @@ export function FichaForm({
                   </p>
                 )}
               </div>
+              <div className="sm:col-span-2">
+                {texto("enlaceMapa", "Enlace que se le manda al cliente", {
+                  placeholder: "https://maps.app.goo.gl/…",
+                  ayuda: "Va en el mensaje de bienvenida con {enlace}.",
+                })}
+              </div>
               {texto("latitud", "Latitud", { placeholder: "-2.170998", inputMode: "decimal" })}
               {texto("longitud", "Longitud", { placeholder: "-79.922359", inputMode: "decimal" })}
               {mapa && (
@@ -242,8 +248,9 @@ export function FichaForm({
                     propietario y te pasa la conversación.
                   </li>
                   <li>
-                    <strong>Encendido:</strong> lo dice tal cual. Nunca da rebajas ni acepta ofertas: si el cliente quiere ofertar, te
-                    pasa la conversación.
+                    <strong>Encendido:</strong> lo dice tal cual. Nunca da rebajas ni opina sobre una oferta: ante cualquier cifra o
+                    tema de dinero, le pasa al cliente el «Contacto para ofertas» (más abajo) y te avisa por Telegram. Si no hay
+                    contacto, te pasa la conversación.
                   </li>
                 </ul>
               </InfoButton>
@@ -273,7 +280,40 @@ export function FichaForm({
           <SectionCard titulo="Visitas" descripcion="Cuándo se puede visitar y quién la enseña.">
             <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
               {area("horariosVisita", "Horarios de visita", { placeholder: "Lunes a sábado de 9:00 a 17:00", filas: 2, ayuda: "El asistente los ofrece como opciones; nunca confirma." })}
-              {texto("encargadoVisitas", "Quién la enseña", { placeholder: "Nombre", ayuda: "Interno: no se le dice al cliente." })}
+              {texto("encargadoVisitas", "Quién la enseña", { placeholder: "Nombre", ayuda: "Interno: lo ves tú en la agenda." })}
+            </div>
+          </SectionCard>
+
+          <SectionCard
+            titulo="Mensajes y contactos"
+            descripcion="Bienvenida, ofertas y llamadas."
+            info={
+              <InfoButton titulo="Mensajes y contactos">
+                <ul>
+                  <li>
+                    <strong>Mensaje de bienvenida:</strong> se manda TAL CUAL en el primer mensaje de cada interesado. Escribe
+                    {" {saludo} "}donde va «Buenos días / Buenas tardes / Buenas noches» (según la hora) y{" {enlace} "}donde va el
+                    enlace de Google Maps. Vacío: la primera respuesta la escribe el asistente.
+                  </li>
+                  <li>
+                    <strong>Contacto para ofertas:</strong> a quién se le pasa al cliente que hace una oferta o pregunta por dinero
+                    (nombre, número y horario). Se le dice con esas palabras.
+                  </li>
+                  <li>
+                    <strong>Teléfono para llamadas:</strong> el número que se le da SOLO a quien pide llamar (el número del asistente
+                    no recibe llamadas).
+                  </li>
+                </ul>
+                <p>Estos dos números quedan solo en la base de datos de la app.</p>
+              </InfoButton>
+            }
+          >
+            <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
+              <div className="sm:col-span-2">
+                {area("mensajeBienvenida", "Mensaje de bienvenida", { placeholder: "{saludo}, estimado. La casa está en…", filas: 6 })}
+              </div>
+              {texto("contactoOfertas", "Contacto para ofertas", { placeholder: "Mi papá, al 09…, contesta pasado las 8 de la noche" })}
+              {texto("telefonoLlamadas", "Teléfono para llamadas", { placeholder: "09…", inputMode: "numeric" })}
             </div>
           </SectionCard>
 
