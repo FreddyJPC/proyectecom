@@ -466,7 +466,7 @@ class ColaMensajeRepository:
 
     @staticmethod
     def aplazar(cola_mensajes_id: int, no_antes_de) -> None:
-        """Fuera del horario de atención (asistente de inmuebles, migración 043): la tarea sigue «pendiente» y se procesa desde esa
+        """Fuera del horario de atención (asistente de inmuebles, migración 049): la tarea sigue «pendiente» y se procesa desde esa
         hora. Si el proceso se reinicia antes, se recupera como siempre y se vuelve a aplazar."""
         with get_connection() as conn:
             with conn.cursor() as cur:

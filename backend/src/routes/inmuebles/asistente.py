@@ -134,7 +134,7 @@ class AsistenteInmueblesService(VictoriaConversationService):
         conversacion = self._conversaciones.obtener_por_id(conversacion_id) or conversacion
         ahora = datetime.now(ZONA_ECUADOR)
 
-        # Primer contacto: el mensaje fijo de bienvenida de la ficha, tal cual (migración 043). La IA solo agrega lo que falte.
+        # Primer contacto: el mensaje fijo de bienvenida de la ficha, tal cual (migración 049). La IA solo agrega lo que falte.
         if not any(f["rol"] in ("bot", "dueno") for f in filas):
             inmueble = self._inmuebles.obtener(conversacion["inmueble_id"]) if conversacion.get("inmueble_id") else None
             bienvenida = bienvenida_para_enviar(inmueble, ahora) if inmueble else None

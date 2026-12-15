@@ -1,5 +1,5 @@
 """
-Herramientas del asistente de inmuebles (módulo «Inmuebles», migraciones 037 y 043). El asistente INFORMA, atiende interesados y
+Herramientas del asistente de inmuebles (módulo «Inmuebles», migraciones 037 y 049). El asistente INFORMA, atiende interesados y
 organiza visitas; no vende, no negocia, no crea pedidos ni toca Rocketfy. Todo tema de dinero va a quien negocia (el contacto de
 la ficha) y todo lo que necesita a una persona pasa al dueño EN SILENCIO (docs/PLAN_ASISTENTE_CASA.md).
 
@@ -314,7 +314,7 @@ class HerramientasInmuebles:
         preferencia = str(entrada.get("preferencia") or "").strip()[:300]
         if not preferencia:
             return "Falta saber qué día y hora prefiere el cliente. Pregúntaselo antes de registrar la visita."
-        # Migración 043: «el fin de semana le visito» queda esperando que el cliente confirme día y hora.
+        # Migración 049: «el fin de semana le visito» queda esperando que el cliente confirme día y hora.
         estado_nuevo = "por_definir" if entrada.get("por_definir") is True else "solicitada"
         personas = entrada.get("personas")
         personas = int(personas) if isinstance(personas, (int, float)) and 1 <= int(personas) <= 50 else None
@@ -394,7 +394,7 @@ class HerramientasInmuebles:
         # En silencio (pedido de Javier, 2026-12-15): el cliente no recibe «le paso con alguien»; el dueño sigue la conversación.
         return "Listo: el dueño ya tiene la conversación y la sigue él. NO le escribas nada más al cliente."
 
-    # -- migración 043: visitas, dinero, interesados y llamadas ---------------------------------------------------------------
+    # -- migración 049: visitas, dinero, interesados y llamadas ---------------------------------------------------------------
 
     def _visita_abierta(self, conversacion_id: int, entrada: dict):
         inmueble = self._propiedad(conversacion_id, entrada)

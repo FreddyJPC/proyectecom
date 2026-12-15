@@ -18,7 +18,7 @@ CAMPOS_FICHA = (
     "direccion", "referencia_llegada", "latitud", "longitud", "terreno_m2", "construccion_m2", "frente_m", "fondo_m", "pisos",
     "habitaciones", "banos", "parqueaderos", "uso", "descripcion", "caracteristicas", "servicios", "documentacion",
     "preguntas_frecuentes", "temas_no_responder", "horarios_visita", "encargado_visitas", "notas_internas",
-    # Migración 043 (asistente de la casa): la bienvenida fija, el enlace de Maps y los dos teléfonos (datos personales: solo aquí).
+    # Migración 049 (asistente de la casa): la bienvenida fija, el enlace de Maps y los dos teléfonos (datos personales: solo aquí).
     "mensaje_bienvenida", "enlace_mapa", "contacto_ofertas", "telefono_llamadas",
 )
 _COLUMNAS_INMUEBLE = "id, " + ", ".join(CAMPOS_FICHA) + ", creado_en, actualizado_en"
@@ -34,7 +34,7 @@ CAMPOS_VISITA = (
     "nombre_cliente", "telefono", "estado", "preferencia_cliente", "personas", "fecha_hora", "encargado", "notas",
     "motivo_cancelacion", "confirmada_en", "avisado_cliente_en", "llego_en",
 )
-# Migración 043: «por_definir» (el cliente quedó en confirmar día y hora) también es una visita abierta.
+# Migración 049: «por_definir» (el cliente quedó en confirmar día y hora) también es una visita abierta.
 ESTADOS_ABIERTOS = ("por_definir", "solicitada", "confirmada")
 
 
@@ -398,7 +398,7 @@ class NumeroWhatsappRepository:
 
 
 class InteresadoRepository:
-    """Quién mostró un interés que conviene recordar (migración 043): pidió el contacto para ofertar, quería financiamiento
+    """Quién mostró un interés que conviene recordar (migración 049): pidió el contacto para ofertar, quería financiamiento
     (para avisarle si un día se acepta BIESS o crédito), es corredor o pidió llamar. Una fila por conversación y tipo."""
 
     _COLUMNAS = (

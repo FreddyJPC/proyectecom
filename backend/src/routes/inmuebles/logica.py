@@ -100,7 +100,7 @@ def coordenadas(inmueble: Dict[str, Any]) -> Optional[tuple]:
 
 
 def enlace_mapa(inmueble: Dict[str, Any]) -> Optional[str]:
-    """El enlace de Google Maps que pegó el dueño en la ficha (migración 043); si no hay, uno armado con las coordenadas."""
+    """El enlace de Google Maps que pegó el dueño en la ficha (migración 049); si no hay, uno armado con las coordenadas."""
     guardado = (inmueble.get("enlace_mapa") or "").strip()
     if guardado:
         return guardado
@@ -121,7 +121,7 @@ def _linea(etiqueta: str, valor: Any) -> Optional[str]:
 
 def precio_para_el_asistente(inmueble: Dict[str, Any]) -> str:
     """Qué puede decir del precio. Lo decide el dueño en la ficha: decirlo o no, y si es negociable. Las ofertas y todo tema de
-    dinero van a quien negocia (`contacto_ofertas`, migración 043) o, si no hay, al dueño."""
+    dinero van a quien negocia (`contacto_ofertas`, migración 049) o, si no hay, al dueño."""
     con_contacto = bool((inmueble.get("contacto_ofertas") or "").strip())
     a_quien = (
         "usa pasar_contacto_para_ofertas (le das el contacto de quien ve esos temas)" if con_contacto else "usa pasar_al_dueno"
@@ -258,7 +258,7 @@ def texto_confirmacion(plantilla: str, visita: Dict[str, Any], inmueble: Dict[st
     return "\n".join(" ".join(linea.split()) for linea in texto.replace(" ,", ",").splitlines()).strip()
 
 
-# -- Asistente de la casa (migración 043): saludo, bienvenida fija y horario de atención -----------------------------------
+# -- Asistente de la casa (migración 049): saludo, bienvenida fija y horario de atención -----------------------------------
 
 def saludo_segun_hora(momento: datetime) -> str:
     """«Buenos días» hasta las 11:59, «Buenas tardes» hasta las 18:59 y «Buenas noches» el resto (hora de Ecuador)."""

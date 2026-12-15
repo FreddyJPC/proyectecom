@@ -254,7 +254,7 @@ def test_nada_sin_responder_no_hace_nada():
     assert llm.systems == []
 
 
-# -- Asistente de la casa (migración 043, entrada 0.0.190) ------------------------------------------------------------------
+# -- Asistente de la casa (migración 049, entrada 0.0.190) ------------------------------------------------------------------
 
 CASA_SAUCES = {
     **CASA, "mostrar_precio": True, "precio": Decimal("98000.00"), "precio_negociable": True,

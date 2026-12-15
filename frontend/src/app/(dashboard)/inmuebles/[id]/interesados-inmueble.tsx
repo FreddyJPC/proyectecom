@@ -22,7 +22,7 @@ const FILTROS: Chip[] = [
   { value: "llamada", label: "Pidieron llamar" },
 ];
 
-/** Quién mostró un interés que conviene recordar (migración 043). Sirve, sobre todo, para avisarles a los «con financiamiento»
+/** Quién mostró un interés que conviene recordar (migración 049). Sirve, sobre todo, para avisarles a los «con financiamiento»
  * si algún día se acepta BIESS o crédito. */
 export function InteresadosInmueble({ inmuebleId }: { inmuebleId: number }) {
   const [filtro, setFiltro] = useState("todos");

@@ -129,7 +129,7 @@ def editar_inmueble(inmueble_id: int):
 
 @inmuebles_bp.get("/<int:inmueble_id>/interesados")
 def listar_interesados(inmueble_id: int):
-    """Quién pidió el contacto para ofertar, quería financiamiento, es corredor o pidió llamar (migración 043)."""
+    """Quién pidió el contacto para ofertar, quería financiamiento, es corredor o pidió llamar (migración 049)."""
     tipo = request.args.get("tipo") or None
     if tipo is not None and tipo not in TIPOS_INTERES:
         return jsonify(error="Tipo de interés no válido.", campos={"tipo": [f"Uno de: {', '.join(TIPOS_INTERES)}."]}), 400

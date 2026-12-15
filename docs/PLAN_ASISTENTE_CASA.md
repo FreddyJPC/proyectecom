@@ -1,6 +1,6 @@
 # Plan de desarrollo: el asistente de la casa de Sauces 8 (versión 2 del módulo Inmuebles)
 
-> **Avance (2026-12-15):** Fases 1, 2 y 3 **hechas** (entrada 0.0.190: migración 043, backend, panel; 2950 tests; lint, build y
+> **Avance (2026-12-15):** Fases 1, 2 y 3 **hechas** (entrada 0.0.190: migración 049, backend, panel; 2950 tests; lint, build y
 > accesibilidad sin violaciones). Fase 5: **hecha** (pruebas automáticas y simulación de 16 casos con la IA real, todos correctos;
 > se ajustaron dos detalles de estilo). Pendientes: Fases 0, 4, 6 y 7 (con Freddy).
 
@@ -33,7 +33,7 @@
    **Solo si Meta no lo permite**, anuncio nuevo con el mismo video y texto (un anuncio publicado no deja cambiar su contenido).
 3. El +593 99 619 6100 sigue en el teléfono de Freddy para atender a mano a los interesados de antes.
 
-## Fase 1. Base de datos (migración 043, archivo nuevo; no se toca ninguna migración aplicada)
+## Fase 1. Base de datos (migración 049, archivo nuevo; no se toca ninguna migración aplicada)
 
 - `inmuebles`: columnas nuevas `mensaje_bienvenida` (texto fijo aprobado), `enlace_mapa` (enlace de Google Maps),
   `contacto_ofertas` (a quién se pasan las ofertas: número y horario; dato personal, solo en la base), `telefono_llamadas`
@@ -98,7 +98,7 @@
 
 ## Fase 6. Despliegue (solo con el visto bueno de Freddy)
 
-1. Migración 043 en Supabase (antes del código; las columnas nuevas no estorban al código viejo).
+1. Migración 049 en Supabase (antes del código; las columnas nuevas no estorban al código viejo).
 2. Pull request, fusión, Railway (reconectar la fuente y revisar los logs) y Vercel.
 3. Datos de la Fase 4.
 4. **Prueba real:** Freddy entra por el anuncio nuevo (vista previa) desde su celular y revisamos la conversación juntos.

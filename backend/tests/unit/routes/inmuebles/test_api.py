@@ -121,7 +121,7 @@ def test_numeros_y_asistente_de_una_conversacion():
 
 @responses.activate
 def test_ficha_con_bienvenida_telefonos_e_interesados():
-    """Migración 043: los campos nuevos de la ficha viajan por la API y la lista de interesados se filtra por tipo."""
+    """Migración 049: los campos nuevos de la ficha viajan por la API y la lista de interesados se filtra por tipo."""
     from src.routes.inmuebles.repository import InteresadoRepository
 
     mock_login_ok()

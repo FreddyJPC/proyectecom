@@ -51,7 +51,7 @@ export type InmuebleDetalle = Omit<InmuebleResumen, "portadaUrl" | "portadaPath"
   horariosVisita: string | null;
   encargadoVisitas: string | null;
   notasInternas: string | null;
-  /** Migración 043: bienvenida fija ({saludo}, {enlace}), enlace de Maps y los dos teléfonos (datos personales, solo en la base). */
+  /** Migración 049: bienvenida fija ({saludo}, {enlace}), enlace de Maps y los dos teléfonos (datos personales, solo en la base). */
   mensajeBienvenida: string | null;
   enlaceMapa: string | null;
   contactoOfertas: string | null;

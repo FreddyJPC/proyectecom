@@ -239,7 +239,7 @@ class BotWorker:
             logger.info("Tareas recuperadas de cola_mensajes tras reinicio: %d", len(pendientes))
 
     def _segundos_hasta_el_horario(self, tarea: TareaRespuestaDTO) -> float:
-        """Asistente de inmuebles (migración 043): fuera de su horario de atención (6:00 a 1:00 de fábrica), cuántos segundos
+        """Asistente de inmuebles (migración 049): fuera de su horario de atención (6:00 a 1:00 de fábrica), cuántos segundos
         faltan para la hora de inicio. 0 = se responde ya. Victoria no tiene horario."""
         if tarea.modo != "ia":
             return 0.0

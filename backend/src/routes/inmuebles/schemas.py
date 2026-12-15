@@ -49,7 +49,7 @@ class InmuebleInput(Schema):
     horarios_visita = _texto(500, data_key="horariosVisita")
     encargado_visitas = _texto(120, data_key="encargadoVisitas")
     notas_internas = _texto(2000, data_key="notasInternas")
-    # Migración 043 (asistente de la casa).
+    # Migración 049 (asistente de la casa).
     mensaje_bienvenida = _texto(1500, data_key="mensajeBienvenida")
     enlace_mapa = fields.Str(allow_none=True, data_key="enlaceMapa", validate=[
         validate.Length(max=300), validate.Regexp(r"^(https://\S+)?$", error="Pega el enlace completo de Google Maps (https://…).")])
