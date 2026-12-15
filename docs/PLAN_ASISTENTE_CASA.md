@@ -22,9 +22,11 @@
 1. **Conectar el número de Victoria a la página de la casa** (página `1153068301232084`, «Cuentas vinculadas → WhatsApp»; enlace
    que da Meta). Si Meta manda un código de verificación a ese número, llega al chat de Victoria: se lee en el panel
    (Conversaciones) y Victoria no debe contestarle (revisar en ese momento).
-2. **Anuncio nuevo** en la campaña «Casa Guayaquil - Mensajes» (cuenta publicitaria personal `853869848927360`), con el mismo
-   video y texto, pero llevando a WhatsApp del número de Victoria. En Meta un anuncio publicado no se puede editar: se crea uno nuevo
-   (queda pausado hasta la Fase 7) y el viejo se pausa al encender el nuevo.
+2. **Primero intentar cambiar el número en el anuncio que ya existe** (pregunta de Freddy, 2026-12-15): en un anuncio de WhatsApp el
+   número de destino se elige en el **conjunto de anuncios** («Inversionistas Guayaquil - WhatsApp.», `120252118114250418`), no en el
+   video ni en el texto. Si Meta acepta el cambio, el anuncio conserva su ID, su video y su historial (447 conversaciones); vuelve a
+   revisión y puede reiniciar su aprendizaje. Se prueba en Ads Manager (Freddy, con guía) o con la herramienta de Meta en borrador.
+   **Solo si Meta no lo permite**, anuncio nuevo con el mismo video y texto (un anuncio publicado no deja cambiar su contenido).
 3. El +593 99 619 6100 sigue en el teléfono de Freddy para atender a mano a los interesados de antes.
 
 ## Fase 1. Base de datos (migración 043, archivo nuevo; no se toca ninguna migración aplicada)
