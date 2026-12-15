@@ -102,6 +102,13 @@
   > Listo, perfecto. Ya me confirmaron que está bien esa hora: le esperamos el {fecha} a las {hora}. Le recibe mi primo. Cuando
   > esté por llegar o ya esté en el lugar, me manda un mensaje por aquí para avisarle a mi primo que salga a verlo. Le dejo otra
   > vez la ubicación: https://maps.app.goo.gl/QPRGP4Q4JnYCgEXo9
+- **Horas aproximadas** («a eso de las 5», «entre 5 y 6»): proponer una hora concreta y fácil de confirmar, la que dijo o una
+  intermedia («¿le parece bien si le agendo a las 5:30? Si tiene algún cambio y no puede a esa hora, me avisa por aquí»). Sigue
+  siendo una visita por confirmar con el primo.
+- **Días vagos** («el fin de semana le visito», «entre lunes y martes»): «Está bien, quedo atento a su confirmación: me avisa qué
+  día y a qué hora y le agendo para que mi primo esté atento». La visita queda en estado **«esperando que el cliente confirme»**
+  (para, más adelante, mandarles un recordatorio con plantilla).
+- **Cambios o cancelaciones** del cliente: se anotan y se avisa a Javier por Telegram.
 - Cuando el cliente escribe que **ya está llegando o ya llegó**, el asistente le responde que ya le avisa al primo y **avisa a
   Javier por Telegram de inmediato** (Javier le avisa a Stalin).
 
@@ -127,7 +134,8 @@ local, primo (Stalin), aviso por Telegram, horario y mensaje de bienvenida.
 - [ ] **Fotos y videos**: los sube Javier desde la ficha en la app.
 - [ ] ¿El techo es de losa? (Javier lo averigua.)
 - [ ] ¿Tiene cisterna o bomba? ¿El agua llega constante? (Javier lo averigua.)
-- [ ] **Detectar llamadas** al número del asistente: necesita activar la función de llamadas de WhatsApp (Calling API) en el número
+- [ ] **Recordatorio para los que quedaron en «esperando que el cliente confirme»** (plantilla de Meta; junto con I-12).
+- [ ] **Detectar llamadas** al número del asistente (Javier lo aprueba aunque afecte a AzoShop, 2026-12-15): necesita activar la función de llamadas de WhatsApp (Calling API) en el número
       de Victoria y suscribirse al aviso `calls`. Así, cuando alguien llame, el sistema se entera, la llamada queda sin contestar y
       se le manda el mensaje con el número de Javier. Afecta también a los clientes de la tienda: decidir más adelante.
 - [ ] **Más adelante:** mensajes de recuperación («¿sigue interesado?»). Hay que definir reglas: a quién, cuándo, cuántas veces.
