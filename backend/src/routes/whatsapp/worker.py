@@ -379,6 +379,14 @@ class BotWorker:
                 conversacion_id=tarea.conversacion_id,
                 mensaje_cliente=tarea.texto_mensaje_cliente,
             )
+            if not texto_respuesta and conversacion.get("asistente") != "inmuebles":
+                # Entrada 0.0.208: Victoria vio que el cliente pregunta por una propiedad y pasó la conversación al
+                # asistente de inmuebles: él responde ahora mismo (con la bienvenida si es su primer contacto).
+                conversacion = self._conversacion(tarea.conversacion_id) or {}
+                if conversacion.get("asistente") == "inmuebles":
+                    texto_respuesta = self._obtener_servicio_inmuebles().procesar_turno(
+                        conversacion_id=tarea.conversacion_id, mensaje_cliente=tarea.texto_mensaje_cliente
+                    )
             if not texto_respuesta:
                 return
         else:

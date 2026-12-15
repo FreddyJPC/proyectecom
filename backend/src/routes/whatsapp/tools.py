@@ -584,9 +584,30 @@ HERRAMIENTA_FOTO = HerramientaLLM(
 )
 
 
-def herramientas_de_victoria(enviar_fotos: bool) -> List[HerramientaLLM]:
+# Entrada 0.0.208: alguien escribe al número de Victoria sin venir del anuncio de la casa («vi lo de la casa», «¿dónde queda
+# el departamento?»). Las palabras sueltas engañan («¿me lo entregan en mi casa?» es de la tienda): por eso lo decide Victoria
+# leyendo el mensaje completo. Solo se ofrece si hay propiedades publicadas (ver `herramientas_de_victoria`).
+HERRAMIENTA_PROPIEDAD = HerramientaLLM(
+    nombre="pasar_a_propiedades",
+    descripcion=(
+        "Úsala cuando el cliente escribe por una PROPIEDAD en venta o alquiler (una casa, departamento, terreno o local que "
+        "vio en un anuncio o le contaron), no por un producto de la tienda. Ejemplos: «vi el anuncio de la casa», «¿dónde "
+        "queda la casa?», «cuánto cuesta el departamento». NO la uses si «casa» es solo dónde quiere recibir su pedido "
+        "(«¿me lo entregan en mi casa?») ni para productos para el hogar. Al usarla, otro compañero del equipo que lleva las "
+        "propiedades le responde en este mismo momento: tú NO le escribes nada más."
+    ),
+    parametros={
+        "type": "object",
+        "properties": {"motivo": {"type": "string", "description": "Lo que dijo el cliente sobre la propiedad, en una frase."}},
+        "required": ["motivo"],
+    },
+)
+
+
+def herramientas_de_victoria(enviar_fotos: bool, propiedades: bool = False) -> List[HerramientaLLM]:
     """Las herramientas que se le ofrecen al modelo en cada turno."""
-    return [*HERRAMIENTAS_VICTORIA, HERRAMIENTA_FOTO] if enviar_fotos else list(HERRAMIENTAS_VICTORIA)
+    herramientas = [*HERRAMIENTAS_VICTORIA, HERRAMIENTA_FOTO] if enviar_fotos else list(HERRAMIENTAS_VICTORIA)
+    return [*herramientas, HERRAMIENTA_PROPIEDAD] if propiedades else herramientas
 
 
 # Cómo ofrece Victoria el descuento por transferencia: una vez, como oportunidad y con el total que calcula el sistema. Sin
@@ -682,6 +703,7 @@ class HerramientasVictoria:
             "clasificar_lead": self._handle_clasificar_lead,
             "no_contactar": self._handle_no_contactar,
             "enviar_foto_producto": self._handle_enviar_foto_producto,
+            "pasar_a_propiedades": self._handle_pasar_a_propiedades,
         }
 
     def _servicio_de_leads(self):
@@ -2390,6 +2412,18 @@ class HerramientasVictoria:
             logger.warning("No se pudieron leer las coordenadas compartidas", exc_info=True)
             return {}
         return {"latitud": coordenadas[0], "longitud": coordenadas[1]} if coordenadas else {}
+
+    def _handle_pasar_a_propiedades(self, lead_id: int, conversacion_id: int, entrada: dict) -> str:
+        """La conversación pasa al asistente de inmuebles (entrada 0.0.208). La propiedad no se fija aquí: si hay una sola
+        publicada, el asistente la toma; si hay varias, le pregunta al cliente cuál (una sola regla, en `inmuebles/asistente`).
+        El worker ve el cambio y hace que el asistente responda en el mismo turno (Victoria no escribe nada)."""
+        self._conversaciones.fijar_asistente(conversacion_id, "inmuebles", None)
+        motivo = str(entrada.get("motivo") or "Preguntó por una propiedad")
+        self._aprendizaje.anotar(
+            "otro", "victoria", f"Pasó al asistente de propiedades: {motivo}", conversacion_id,
+            lead=self._leads.obtener_por_id(lead_id),
+        )
+        return "Listo: el compañero de propiedades le responde ahora. NO le escribas nada al cliente."
 
     def _handle_pasar_a_asesor(self, lead_id: int, conversacion_id: int, entrada: dict) -> str:
         self._conversaciones.marcar_escalada(conversacion_id)

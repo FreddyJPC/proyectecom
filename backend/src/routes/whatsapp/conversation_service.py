@@ -28,6 +28,7 @@ from src.routes.ventas.origen import es_de_cierre_manual
 
 from .confirmacion import MODOS_AGENCIA_PRIMERO
 from .contexto_contacto import formatear_historial
+from .nombre_cliente import nombre_para_saludar
 from .ficha import formatear_ficha_producto
 from .instrucciones import instrucciones_vigentes
 from .repository import ConversacionRepository, LeadRepository, MensajeRepository, ProductoBotRepository
@@ -175,13 +176,14 @@ class VictoriaConversationService:
         )
         # Fase G2: la herramienta de la foto solo se ofrece si está encendida (parámetro «Enviar fotos»).
         enviar_fotos = self._enviar_fotos_fijo if self._enviar_fotos_fijo is not None else parametros.valor("bot.enviar_fotos")
-        herramientas = herramientas_de_victoria(enviar_fotos)
+        herramientas = herramientas_de_victoria(enviar_fotos, propiedades=self._hay_propiedades())
 
         mensajes: List[MensajeLLM] = self._construir_historial(historial_filas, max_historial)
         mensajes.append(MensajeLLM(rol="user", texto=texto_cliente, adjuntos=adjuntos))
 
         partes_de_texto: List[str] = []
         ya_escalo = False
+        paso_a_propiedades = False
 
         for _ in range(max_turnos):
             respuesta = llm.generar_respuesta(
@@ -212,6 +214,8 @@ class VictoriaConversationService:
                 resultados.append(resultado)
                 if llamada.nombre == "pasar_a_asesor":
                     ya_escalo = True
+                if llamada.nombre == "pasar_a_propiedades":
+                    paso_a_propiedades = True
 
             # ADR-012: la conversación también pasa a manos del dueño sin escalar (un producto propio:
             # intención de compra que él debe atender, o pedido cerrado). Se mira el estado real.
@@ -219,6 +223,11 @@ class VictoriaConversationService:
                 ya_escalo = True
 
             mensajes.append(MensajeLLM(rol="user", resultados_herramientas=resultados))
+
+            if paso_a_propiedades:
+                # Entrada 0.0.208: lo atiende el asistente de inmuebles. Victoria no guarda ni envía nada: los mensajes del
+                # cliente quedan sin responder y el worker se los pasa al asistente en este mismo turno.
+                return ""
 
             if ya_escalo:
                 # Se permite UNA iteración más para que el LLM redacte la
@@ -261,6 +270,20 @@ class VictoriaConversationService:
 
         self._guardar_respuesta(conversacion_id, texto_final, ultima_leida=filas[-1] if filas else None)
         return texto_final
+
+    @staticmethod
+    def _hay_propiedades() -> bool:
+        """¿Se le ofrece a Victoria pasar a propiedades? Solo con el módulo encendido y alguna propiedad publicada. Si la consulta
+        falla, no se ofrece (Victoria atiende como siempre)."""
+        try:
+            if not parametros.valor("inmuebles.activo"):
+                return False
+            from src.routes.inmuebles.repository import InmuebleRepository  # perezoso: evita ciclos al arrancar
+
+            return bool(InmuebleRepository.listar_activos())
+        except Exception:
+            logger.exception("No se pudo saber si hay propiedades publicadas")
+            return False
 
     @staticmethod
     def _texto_para_el_cliente(partes_de_texto: List[str]) -> str:
@@ -563,7 +586,7 @@ class VictoriaConversationService:
         try:
             resumen = self._leads.resumen_del_contacto(conversacion["contacto_id"], lead["id"])
             texto = formatear_historial(
-                resumen["previos"], resumen["compras"], nombre=lead.get("nombre_cliente") or conversacion.get("contacto_nombre")
+                resumen["previos"], resumen["compras"], nombre=lead.get("nombre_cliente") or nombre_para_saludar(conversacion.get("contacto_nombre"))
             )
         except Exception:
             logger.exception("No se pudo armar el historial del cliente (se responde sin él)")
