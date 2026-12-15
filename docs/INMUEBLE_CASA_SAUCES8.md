@@ -38,7 +38,7 @@
 | Inundaciones | **No se inunda**: punto fuerte. La zona no se ve afectada por las lluvias fuertes gracias a su ubicación y su alcantarillado |
 | Legal | Todo legalizado: uso de suelo comercial, los 2 pisos legalizados, todo en regla en el Municipio |
 | Papeles | Al día. **Libre de deudas, sin hipotecas.** Lista para traspaso y para cualquier revisión antes de la compraventa |
-| Servicios | Agua, luz y alcantarillado. Lista para vivir. **Un solo medidor de luz y uno de agua** para toda la casa |
+| Servicios | Agua, luz y alcantarillado. Lista para vivir. **Un solo medidor de luz y uno de agua** para toda la casa; con inquilinos, el consumo se divide **por acuerdo**, según lo que usa cada uno |
 | Venta | **Solo la casa completa.** No se vende por partes (ni solo el local ni un departamento) ni se alquila |
 | Parqueo | **La casa no incluye parqueo.** En la zona hay parqueos privados con garita y guardia 24 h (incluso frente a la casa), ≈ **$25 al mes** |
 | Renta | Depende de la época, de a quién se rente y de si está todo rentado: **entre $500 y $800 al mes**; con adecuaciones podría generar más |
@@ -57,6 +57,10 @@
   Si usted saca un crédito aparte en su banco o institución de preferencia, no habría ningún problema, pero a mi papá, el dueño,
   por el momento le interesa el pago directo al momento de la compraventa». Ese cliente queda **anotado como «interesado con
   financiamiento»**, para avisarle si algún día el dueño acepta BIESS u otros medios.
+- **Crédito hipotecario de un banco:** por el momento **no** (se busca lo más directo: sin avalúos, papeleos ni procesos de crédito).
+  Se responde igual que el BIESS y el cliente queda anotado igual. **Podría aceptarse en el futuro** (anotado en la bitácora).
+- **Corredores e inmobiliarias** que ofrecen venderla: por el momento no estamos interesados; en caso de necesitarlo en el futuro,
+  nos contactaremos con ellos. (Se avisa a Javier por Telegram.)
 
 ## 4. Ubicación
 
@@ -88,16 +92,29 @@
   a las [hora] el día [día]».
 - **Varias personas a la misma hora es mejor** (se le pregunta una sola vez al primo).
 
-## 6. Pendientes y dudas abiertas
+## 6. Mensaje de bienvenida (aprobado por Javier el 2026-12-15)
 
-Resueltas el 2026-12-15: enlace de Maps, ocupación, medidores, medidas, Mall del Río, caso «¿es un bot?», financiamiento, venta solo
-completa, antigüedad y estado, estructura, inundaciones, medidas del local, primo (Stalin), aviso por Telegram y horario.
+Se manda tal cual en el primer mensaje, con el saludo según la hora:
+
+> [Buenos días / Buenas tardes / Buenas noches], estimado. Claro que sí: la casa está en $98.000. Son dos pisos con dos
+> departamentos independientes y un local comercial a pie de calle, todo legalizado y con uso de suelo comercial. El terreno es de
+> 6 m de frente por 13,5 m de fondo, con 156 m² de construcción. Queda en Sauces 8, al límite con La Alborada, en calle vehicular.
+> El trato es directo con el dueño, sin intermediarios, y todos los papeles están al día.
+> Le dejo la ubicación: https://maps.app.goo.gl/QPRGP4Q4JnYCgEXo9
+> Si necesita más información o desea verla en persona, con gusto coordinamos.
+
+«Negociable» no va en el primer mensaje (invita a ofertas bajas): se confirma solo si preguntan.
+
+## 7. Pendientes y dudas abiertas
+
+Resueltas el 2026-12-15: enlace de Maps, ocupación, medidores y su reparto, medidas, Mall del Río, caso «¿es un bot?»,
+financiamiento y crédito hipotecario, corredores, venta solo completa, antigüedad y estado, estructura, inundaciones, medidas del
+local, primo (Stalin), aviso por Telegram, horario y mensaje de bienvenida.
 
 - [ ] **Fotos y videos**: los sube Javier desde la ficha en la app.
 - [ ] ¿El techo es de losa? (Javier lo averigua.)
 - [ ] ¿Tiene cisterna o bomba? ¿El agua llega constante? (Javier lo averigua.)
-- [ ] Corredores e inmobiliarias que ofrecen venderla por comisión: ¿qué se les responde?
-- [ ] Crédito hipotecario **de un banco** (el banco hace avalúo de la casa y paga al dueño en la escritura, en semanas): ¿entra en
-      «crédito aparte en su banco» o en «por el momento no»?
-- [ ] Un solo medidor: si un inversionista pregunta cómo se reparten la luz y el agua entre inquilinos, ¿qué se responde?
-- [ ] Aprobar el texto del mensaje de bienvenida.
+- [ ] ¿Por qué se vende? (pregunta muy común de los compradores).
+- [ ] **Más adelante:** mensajes de recuperación («¿sigue interesado?»). Hay que definir reglas: a quién, cuándo, cuántas veces.
+      Fuera de las 24 h de WhatsApp necesitan una plantilla aprobada por Meta (texto a aprobar por Javier).
+- [ ] **Futuro:** aceptar crédito hipotecario o BIESS → avisar a los anotados como «interesado con financiamiento».
