@@ -1,4 +1,4 @@
--- Módulo «Inmuebles», versión 2: el asistente de la casa de Sauces 8 (docs/PLAN_ASISTENTE_CASA.md, entrada 0.0.190).
+-- Módulo «Inmuebles», versión 2: el asistente de la casa de Sauces 8 (docs/PLAN_ASISTENTE_CASA.md, entrada 0.0.205).
 --
 -- 1. Ficha: el mensaje de bienvenida fijo (lo escribe el dueño, el código lo manda tal cual), el enlace de Google Maps, a quién se
 --    pasan las ofertas y el número para quien quiere llamar. Los dos últimos son datos personales: viven solo aquí, nunca en el repo.
