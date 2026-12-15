@@ -22,6 +22,7 @@ import type { EstadoInmueble, InmuebleDetalle } from "@/types/inmueble";
 import { FichaForm } from "../ficha-form";
 import { AnunciosInmueble } from "./anuncios-inmueble";
 import { GaleriaInmueble } from "./galeria-inmueble";
+import { InteresadosInmueble } from "./interesados-inmueble";
 
 /** A qué estados se puede pasar desde cada uno (lo que se ofrece en el menú; el backend valida lo mínimo para publicar). */
 const ACCIONES: Record<EstadoInmueble, { estado: EstadoInmueble; label: string }[]> = {
@@ -153,6 +154,7 @@ export default function InmueblePage() {
         <FichaForm key={inmueble.actualizadoEn} inmueble={inmueble} guardando={guardando} error={error} onGuardar={(c) => void guardar(c)} textoGuardar="Guardar ficha" />
         <GaleriaInmueble inmueble={inmueble} onCambio={detalle.recargar} />
         <AnunciosInmueble inmueble={inmueble} onCambio={detalle.recargar} />
+        <InteresadosInmueble inmuebleId={inmueble.id} />
       </div>
     </>
   );

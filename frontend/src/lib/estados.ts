@@ -244,6 +244,7 @@ export function estadoInmuebleInfo(estado: string): EstadoInfo {
 
 /** Módulo «Inmuebles»: estado de una visita de la agenda. */
 const ESTADO_VISITA: Record<string, EstadoInfo> = {
+  por_definir: { label: "Esperando al cliente", variant: "info" },
   solicitada: { label: "Por confirmar", variant: "warning" },
   confirmada: { label: "Confirmada", variant: "success" },
   realizada: { label: "Realizada", variant: "info" },

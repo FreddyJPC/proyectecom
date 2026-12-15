@@ -51,6 +51,11 @@ export type InmuebleDetalle = Omit<InmuebleResumen, "portadaUrl" | "portadaPath"
   horariosVisita: string | null;
   encargadoVisitas: string | null;
   notasInternas: string | null;
+  /** Migración 043: bienvenida fija ({saludo}, {enlace}), enlace de Maps y los dos teléfonos (datos personales, solo en la base). */
+  mensajeBienvenida: string | null;
+  enlaceMapa: string | null;
+  contactoOfertas: string | null;
+  telefonoLlamadas: string | null;
   creadoEn: string;
   material: MaterialInmueble[];
   anuncios: AnuncioInmueble[];
@@ -60,7 +65,7 @@ export type InmuebleDetalle = Omit<InmuebleResumen, "portadaUrl" | "portadaPath"
   carpeta: string;
 };
 
-export type EstadoVisita = "solicitada" | "confirmada" | "realizada" | "no_asistio" | "cancelada";
+export type EstadoVisita = "por_definir" | "solicitada" | "confirmada" | "realizada" | "no_asistio" | "cancelada";
 
 export type Visita = {
   id: number;
@@ -83,12 +88,32 @@ export type Visita = {
   creadoEn: string;
   confirmadaEn: string | null;
   avisadoClienteEn: string | null;
+  /** Cuándo avisó el cliente que ya llegaba (para salir a recibirlo). */
+  llegoEn: string | null;
   /** Solo dentro de las 24 h desde el último mensaje del cliente se le puede escribir por WhatsApp. */
   ventanaAbierta: boolean;
   ventanaExpiraEn: string | null;
 };
 
-export type ResumenVisitas = { porConfirmar: number; proximas: number; hoy: number };
+export type ResumenVisitas = { porConfirmar: number; esperandoCliente: number; proximas: number; hoy: number };
+
+export type TipoInteres = "oferta" | "financiamiento" | "corredor" | "llamada";
+export type Interesado = {
+  id: number;
+  conversacionId: number | null;
+  tipo: TipoInteres;
+  detalle: string | null;
+  nombreCliente: string | null;
+  telefono: string | null;
+  creadoEn: string;
+  actualizadoEn: string;
+};
+export const NOMBRE_TIPO_INTERES: Record<TipoInteres, string> = {
+  oferta: "Pidió hablar de precio",
+  financiamiento: "Con financiamiento",
+  corredor: "Corredor o inmobiliaria",
+  llamada: "Pidió llamar",
+};
 
 export type NumeroWhatsapp = {
   phoneNumberId: string;

@@ -24,6 +24,7 @@ import { TarjetaVisita } from "./tarjeta-visita";
 
 const VISTAS: Chip[] = [
   { value: "por_confirmar", label: "Por confirmar" },
+  { value: "esperando", label: "Esperando al cliente" },
   { value: "proximas", label: "Próximas" },
   { value: "pasadas", label: "Pasadas" },
   { value: "canceladas", label: "Canceladas" },
@@ -34,6 +35,7 @@ function consultaDe(vista: string, inmueble: string): string {
   const q = new URLSearchParams();
   const hoy = hoyEcuador();
   if (vista === "por_confirmar") q.set("estado", "solicitada");
+  if (vista === "esperando") q.set("estado", "por_definir");
   if (vista === "proximas") {
     q.set("estado", "confirmada");
     q.set("desde", hoy);
@@ -59,7 +61,7 @@ function porDia(visitas: Visita[], vista: string): { clave: string; titulo: stri
   if (vista === "pasadas") claves.reverse();
   return claves.map((clave) => ({
     clave,
-    titulo: clave === "sin_fecha" ? "Esperando que confirmes día y hora" : tituloDia(clave),
+    titulo: clave === "sin_fecha" ? (vista === "esperando" ? "Esperando que el cliente avise día y hora" : "Esperando que confirmes día y hora") : tituloDia(clave),
     visitas: grupos.get(clave)!,
   }));
 }
@@ -128,8 +130,9 @@ function Agenda() {
       />
 
       <div className="flex flex-col gap-5 pb-28 md:pb-6">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard label="Por confirmar" value={resumen.data?.porConfirmar ?? "—"} icon={CalendarClock} tono="warning" cargando={resumen.cargando} />
+          <StatCard label="Esperando al cliente" value={resumen.data?.esperandoCliente ?? "—"} icon={CalendarClock} tono="info" cargando={resumen.cargando} />
           <StatCard label="Hoy" value={resumen.data?.hoy ?? "—"} icon={CalendarCheck} tono="success" cargando={resumen.cargando} />
           <StatCard label="Próximas" value={resumen.data?.proximas ?? "—"} icon={CalendarDays} tono="info" cargando={resumen.cargando} />
         </div>

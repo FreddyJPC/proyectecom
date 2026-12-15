@@ -1630,7 +1630,7 @@ const fichaInmuebleBase = {
   sector: null, direccion: null, referenciaLlegada: null, latitud: null, longitud: null, terrenoM2: null, construccionM2: null,
   frenteM: null, fondoM: null, pisos: null, habitaciones: null, banos: null, parqueaderos: null, uso: null, descripcion: null,
   caracteristicas: null, servicios: null, documentacion: null, preguntasFrecuentes: null, temasNoResponder: null, horariosVisita: null,
-  encargadoVisitas: null, notasInternas: null, material: [], anuncios: [],
+  encargadoVisitas: null, notasInternas: null, mensajeBienvenida: null, enlaceMapa: null, contactoOfertas: null, telefonoLlamadas: null, material: [], anuncios: [],
 };
 let siguienteInmueble = 3;
 let siguienteMaterialInm = 10;
@@ -1642,7 +1642,7 @@ const inmueblesMock = [
     referenciaLlegada: "Frente al parque Samanes, casa esquinera color crema.", latitud: "-2.170998", longitud: "-79.922359",
     terrenoM2: "200.00", construccionM2: "180.00", frenteM: "10.00", fondoM: "20.00", pisos: 2, habitaciones: 3, banos: "2.5", parqueaderos: 2,
     uso: "mixto", descripcion: "Casa amplia y iluminada, ideal para vivienda o negocio en planta baja.", servicios: "Agua, luz, alcantarillado",
-    documentacion: "Escrituras al día", horariosVisita: "Lunes a sábado de 9:00 a 17:00", encargadoVisitas: "Don Luis",
+    documentacion: "Escrituras al día", horariosVisita: "Lunes a sábado de 9:00 a 17:00", encargadoVisitas: "Don Luis", mensajeBienvenida: "{saludo}, estimado. La casa está en $98.000, con dos departamentos y un local comercial. Ubicación: {enlace}", enlaceMapa: "https://maps.app.goo.gl/ejemplo", contactoOfertas: "Mi papá, al 0990000000 (contesta pasado las 8 p. m.)", telefonoLlamadas: "0990000001",
     material: [
       { id: 1, url: urlFoto("i1/fachada.jpg"), storagePath: "i1/fachada.jpg", orden: 0, tipo: "imagen" },
       { id: 2, url: urlFoto("i1/sala.jpg"), storagePath: "i1/sala.jpg", orden: 1, tipo: "imagen" },
@@ -1658,6 +1658,12 @@ const visitasMock = [
   { id: 1, inmuebleId: 1, conversacionId: 288, nombreCliente: "Jorge Paredes", telefono: "593993344556", estado: "solicitada", preferenciaCliente: "el sábado en la mañana", personas: 2, fechaHora: null, encargado: null, notas: null, motivoCancelacion: null, creadaPor: "asistente", creadoEn: ago(3), confirmadaEn: null, avisadoClienteEn: null },
   { id: 2, inmuebleId: 1, conversacionId: 300, nombreCliente: "Carlos Andrade", telefono: "593998877665", estado: "confirmada", preferenciaCliente: "entre semana después de las 4", personas: null, fechaHora: enCuatroDias.toISOString(), encargado: "Don Luis", notas: "Viene con su arquitecto", motivoCancelacion: null, creadaPor: "asistente", creadoEn: ago(60 * 26), confirmadaEn: ago(60 * 20), avisadoClienteEn: null },
   { id: 3, inmuebleId: 1, conversacionId: null, nombreCliente: "Rosa Vélez", telefono: "0991234567", estado: "realizada", preferenciaCliente: null, personas: 1, fechaHora: ago(60 * 24 * 2), encargado: "Don Luis", notas: "Llamó por teléfono", motivoCancelacion: null, creadaPor: "dueno", creadoEn: ago(60 * 24 * 4), confirmadaEn: ago(60 * 24 * 4), avisadoClienteEn: null },
+];
+visitasMock.push({ id: 4, inmuebleId: 1, conversacionId: 301, nombreCliente: "Andrea Mora", telefono: "593991112233", estado: "por_definir", preferenciaCliente: "el fin de semana", personas: null, fechaHora: null, encargado: null, notas: null, motivoCancelacion: null, creadaPor: "asistente", creadoEn: ago(40), confirmadaEn: null, avisadoClienteEn: null, llegoEn: null });
+const interesadosMock = [
+  { id: 1, inmuebleId: 1, conversacionId: 300, tipo: "financiamiento", detalle: "Pregunta si acepta BIESS", nombreCliente: "Carlos Andrade", telefono: "593998877665", creadoEn: ago(60 * 20), actualizadoEn: ago(60 * 20) },
+  { id: 2, inmuebleId: 1, conversacionId: 288, tipo: "oferta", detalle: "Ofrece 85 mil", nombreCliente: "Jorge Paredes", telefono: "593993344556", creadoEn: ago(90), actualizadoEn: ago(90) },
+  { id: 3, inmuebleId: 1, conversacionId: null, tipo: "corredor", detalle: null, nombreCliente: null, telefono: "593987776655", creadoEn: ago(60 * 30), actualizadoEn: ago(60 * 30) },
 ];
 let numerosWhatsapp = [{ phoneNumberId: "880000000001", nombre: "Casa Guayaquil", telefonoVisible: "+593 99 000 0001", asistente: "inmuebles", activo: true, esPrincipal: false }];
 
@@ -1702,6 +1708,10 @@ function manejarInmuebles(req, res, p, q, send) {
       if (c) c.asistente = body.asistente;
       return send({ status: "ok" });
     }
+    if ((m = p.match(/^\/inmuebles\/(\d+)\/interesados$/))) {
+      const tipo = q.get("tipo");
+      return send(interesadosMock.filter((x) => String(x.inmuebleId) === m[1] && (!tipo || x.tipo === tipo)));
+    }
     if ((m = p.match(/^\/inmuebles\/(\d+)(?:\/(estado|material|anuncios))?(?:\/([^/]+))?$/))) {
       const i = inmueblesMock.find((x) => String(x.id) === m[1]);
       if (!i) return send({ error: "No existe esa propiedad." }, 404);
@@ -1723,6 +1733,7 @@ function manejarInmuebles(req, res, p, q, send) {
       const hoy = diaEc(new Date().toISOString());
       return send({
         porConfirmar: visitasMock.filter((v) => v.estado === "solicitada").length,
+        esperandoCliente: visitasMock.filter((v) => v.estado === "por_definir").length,
         proximas: visitasMock.filter((v) => v.estado === "confirmada" && new Date(v.fechaHora) >= new Date()).length,
         hoy: visitasMock.filter((v) => v.estado === "confirmada" && v.fechaHora && diaEc(v.fechaHora) === hoy).length,
       });
