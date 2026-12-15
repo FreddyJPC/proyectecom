@@ -102,6 +102,12 @@
 ## Fase 7. Encender
 
 - Freddy sube el límite de gasto de su cuenta publicitaria personal para reactivar la campaña.
+- **Reactivar o duplicar (revisado el 2026-12-15):** el conjunto gastó $154 entre el 9 de agosto y octubre (447 conversaciones a
+  $0,34) y está sin entregar desde fines de octubre por el límite de gasto. Según Meta, un conjunto detenido 7 días o más vuelve a
+  aprender al reactivarse, igual que con cambios importantes; así que el aprendizaje acumulado ya no se conserva en ninguno de los dos
+  casos. Lo que sí se conserva al reutilizar el anuncio: los «me gusta», comentarios y compartidos de la publicación, y el historial.
+  **Plan:** reutilizar el mismo conjunto (cambiando el número) y, si en unas horas no empieza a mostrarse (como pasó con AzoShop el
+  30 de noviembre), duplicarlo usando la misma publicación para no perder los comentarios.
 
 ## Después (no entra en este plan)
 Fotos y videos (Freddy), techo de losa y cisterna (Freddy averigua), mensajes de recuperación (I-12), detectar llamadas (I-14),
