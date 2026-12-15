@@ -8,7 +8,7 @@
 
 | Tema | Decisión |
 |---|---|
-| **Número de WhatsApp** | **Camino C: el número propio de la casa, +593 99 619 6100.** La página de la casa ya está conectada a ese número, el anuncio ya lleva ahí (verificado en Meta el 2026-12-15) y el número ya está en la API (registrado en el portafolio AzoShop, en su propia cuenta de WhatsApp). **No hay que crear un anuncio nuevo.** Reemplaza al camino B (número de Victoria) del 2026-11-23. |
+| **Número de WhatsApp** | **Camino B: el número de Victoria (+593 96 316 2902), que ya está en la API.** Prueba del 2026-12-15: se intentó enviar desde el +593 99 619 6100 por la API y Meta respondió «Account not registered». Ese número es de la app WhatsApp Business del teléfono de Freddy (como él decía); Meta solo lo lista en el portafolio porque está conectado a la página. El asistente **no puede** usarlo. Hay que conectar el número de Victoria a la página de la casa y crear un anuncio nuevo que lleve ahí. El cliente verá «AzoShop» (Freddy lo aceptó el 2026-11-23). |
 | Quién habla | Javier Paguay, hijo del dueño (el papá es el único dueño). Trato directo, sin intermediarios. |
 | Dinero | Precio publicado sí; «¿es negociable?» sí; cualquier número, oferta, financiamiento o forma de pago → contacto del papá (contesta pasado las 8 p. m.; si no contesta, avisar a Javier) + aviso por Telegram. |
 | Financiamiento (BIESS, hipotecario) | «Por el momento no» + queda anotado como interesado con financiamiento. |
@@ -17,23 +17,15 @@
 | Horario | Responde de 6:00 a 1:00 (Ecuador). Lo de 1:00 a 6:00 se responde a las 6:00. |
 | Datos personales | El celular del papá y el de Javier van **solo en la base de datos** (ficha de la app), nunca en el repositorio. |
 
-## Fase 0. Verificaciones en Meta antes de programar (lectura; lo que escriba, con permiso)
+## Fase 0. Preparar Meta (con Freddy; las escrituras, con su permiso)
 
-> **Revisado el 2026-12-15 (solo lectura):** Meta muestra el +593 99 619 6100 como **registrado en la API** («Ready to send»),
-> en una cuenta de WhatsApp sin nombre del portafolio AzoShop, y esa cuenta **no está suscrita** a nuestra app «AzoShop Bot»
-> (la de Victoria sí). Freddy creía que era un número normal de la app del teléfono: lo más probable es que en algún momento
-> quedó registrado en la API, y por eso ya no funciona en su teléfono (no verificado cuándo ni cómo). Si es así, **hoy los
-> mensajes que lleguen a ese número no los ve nadie** (la campaña está frenada, así que por ahora no se pierde nada).
-> **Orden obligatorio:** primero registrar el número en `numeros_whatsapp` como `inmuebles` (Fase 4) y **después** suscribir la
-> cuenta; al revés, Victoria contestaría a los clientes de la casa.
-
-1. Que **nuestra app** reciba los mensajes del número de la casa: que esté suscrita a la cuenta de WhatsApp de ese número
-   (hoy en la base no hay ninguna conversación de ese número). Si no lo está, suscribirla (`whatsapp_biz_subscribe_webhook`)
-   **pidiendo confirmación**: es una escritura sin deshacer.
-2. Que el token del servidor (`WHATSAPP_API_TOKEN`) pueda **enviar** desde ese número (el código ya sabe responder desde otro
-   número: `get_whatsapp_client_para`). Si no tiene permiso, Freddy le asigna el activo al usuario del sistema en Meta (con guía).
-3. Ver el **nombre visible** del número («Freddy Paguay») y la foto de perfil.
-4. Anotar el `phone_number_id` del número de la casa para registrarlo en `numeros_whatsapp` (Fase 4).
+1. **Conectar el número de Victoria a la página de la casa** (página `1153068301232084`, «Cuentas vinculadas → WhatsApp»; enlace
+   que da Meta). Si Meta manda un código de verificación a ese número, llega al chat de Victoria: se lee en el panel
+   (Conversaciones) y Victoria no debe contestarle (revisar en ese momento).
+2. **Anuncio nuevo** en la campaña «Casa Guayaquil - Mensajes» (cuenta publicitaria personal `853869848927360`), con el mismo
+   video y texto, pero llevando a WhatsApp del número de Victoria. En Meta un anuncio publicado no se puede editar: se crea uno nuevo
+   (queda pausado hasta la Fase 7) y el viejo se pausa al encender el nuevo.
+3. El +593 99 619 6100 sigue en el teléfono de Freddy para atender a mano a los interesados de antes.
 
 ## Fase 1. Base de datos (migración 043, archivo nuevo; no se toca ninguna migración aplicada)
 
@@ -85,8 +77,8 @@
 
 1. Cargar la ficha de la casa (`CASA-GYE-01`) con todo lo de `docs/INMUEBLE_CASA_SAUCES8.md`, coordenadas −2.132048,
    −79.905200, los dos teléfonos y la bienvenida aprobada.
-2. Registrar el número de la casa en `numeros_whatsapp` con el asistente `inmuebles`.
-3. Vincular el anuncio `120252118114240418` a la propiedad (por si algún día el anuncio apunta a otro número).
+2. **Vincular el anuncio nuevo** (Fase 0) a la propiedad: así el cliente que llega por ese anuncio lo atiende el asistente de la
+   casa aunque escriba al número de Victoria (ruteo por anuncio, ya construido).
 4. Freddy sube las fotos y los videos desde la ficha.
 
 ## Fase 5. Pruebas
@@ -103,7 +95,7 @@
 1. Migración 043 en Supabase (antes del código; las columnas nuevas no estorban al código viejo).
 2. Pull request, fusión, Railway (reconectar la fuente y revisar los logs) y Vercel.
 3. Datos de la Fase 4.
-4. **Prueba real:** Freddy escribe desde su celular al número de la casa y revisamos la conversación juntos.
+4. **Prueba real:** Freddy entra por el anuncio nuevo (vista previa) desde su celular y revisamos la conversación juntos.
 
 ## Fase 7. Encender
 
