@@ -15,6 +15,9 @@
 - Si alguien pregunta **o insinúa** que es un bot, un sistema o una respuesta automática: **no responde nada** y le pasa la
   conversación a Javier en silencio (Telegram). Nunca dice que es una persona (regla del proyecto).
 - **Horario:** responde de **6:00 a 1:00** (hora de Ecuador). Lo que llega de 1:00 a 6:00 se responde a las 6:00.
+- **Llamadas:** el número del asistente no recibe llamadas. **Solo si el cliente pide llamar**, se le dice que por aquí, por
+  mensaje, con gusto le responde todo, y que si necesita llamar no puede ser a este número: que llame al **número personal de
+  Javier** (guardado solo en la app, no en este archivo).
 - Cuando necesita a una persona: **no se despide ni dice «le paso con alguien»**; se queda callado, marca la conversación y avisa
   a Javier por Telegram.
 
@@ -39,6 +42,8 @@
 | Legal | Todo legalizado: uso de suelo comercial, los 2 pisos legalizados, todo en regla en el Municipio |
 | Papeles | Al día. **Libre de deudas, sin hipotecas.** Lista para traspaso y para cualquier revisión antes de la compraventa |
 | Servicios | Agua, luz y alcantarillado. Lista para vivir. **Un solo medidor de luz y uno de agua** para toda la casa; con inquilinos, el consumo se divide **por acuerdo**, según lo que usa cada uno |
+| Entrega | **Vacía**: sin muebles ni electrodomésticos |
+| Escrituras | **Una sola escritura** para toda la casa |
 | Motivo de la venta | Ya no viven en Guayaquil y no pueden gestionar las rentas, por eso prefieren venderla |
 | Venta | **Solo la casa completa.** No se vende por partes (ni solo el local ni un departamento) ni se alquila |
 | Parqueo | **La casa no incluye parqueo.** En la zona hay parqueos privados con garita y guardia 24 h (incluso frente a la casa), ≈ **$25 al mes** |
@@ -92,11 +97,13 @@
 - Cuando el primo confirma, Javier le escribe al cliente: «Listo, perfecto, ya me confirmaron que está bien esa hora; le espero
   a las [hora] el día [día]».
 - **Varias personas a la misma hora es mejor** (se le pregunta una sola vez al primo).
-- Como la familia ya no vive en Guayaquil, quien **recibe** al cliente es Stalin («le recibe mi primo Stalin, que vive por la zona»).
-- Mensaje de visita confirmada (propuesta, falta aprobarla; lo manda Javier desde la Agenda):
-  > Listo, perfecto. Ya me confirmaron que está bien esa hora: le esperamos el {fecha} a las {hora}. Le recibe mi primo Stalin,
-  > que vive por la zona. Le dejo otra vez la ubicación: https://maps.app.goo.gl/QPRGP4Q4JnYCgEXo9. Cualquier cosa me avisa
-  > por aquí.
+- Como la familia ya no vive en Guayaquil, quien **recibe** al cliente es el primo de Javier (se dice «mi primo», sin el nombre).
+- Mensaje de visita confirmada (**aprobado** el 2026-12-15; lo manda Javier desde la Agenda):
+  > Listo, perfecto. Ya me confirmaron que está bien esa hora: le esperamos el {fecha} a las {hora}. Le recibe mi primo. Cuando
+  > esté por llegar o ya esté en el lugar, me manda un mensaje por aquí para avisarle a mi primo que salga a verlo. Le dejo otra
+  > vez la ubicación: https://maps.app.goo.gl/QPRGP4Q4JnYCgEXo9
+- Cuando el cliente escribe que **ya está llegando o ya llegó**, el asistente le responde que ya le avisa al primo y **avisa a
+  Javier por Telegram de inmediato** (Javier le avisa a Stalin).
 
 ## 6. Mensaje de bienvenida (aprobado por Javier el 2026-12-15)
 
@@ -120,10 +127,9 @@ local, primo (Stalin), aviso por Telegram, horario y mensaje de bienvenida.
 - [ ] **Fotos y videos**: los sube Javier desde la ficha en la app.
 - [ ] ¿El techo es de losa? (Javier lo averigua.)
 - [ ] ¿Tiene cisterna o bomba? ¿El agua llega constante? (Javier lo averigua.)
-- [ ] Si el cliente quiere **llamar** (el número de Victoria no recibe llamadas): ¿qué se le dice?
-- [ ] ¿Qué se entrega con la casa (vacía, o se queda algo: aires, cortinas, línea blanca)?
-- [ ] ¿Una sola escritura para toda la casa, o cada departamento tiene la suya?
-- [ ] Aprobar el mensaje de **visita confirmada** (§5).
+- [ ] **Detectar llamadas** al número del asistente: necesita activar la función de llamadas de WhatsApp (Calling API) en el número
+      de Victoria y suscribirse al aviso `calls`. Así, cuando alguien llame, el sistema se entera, la llamada queda sin contestar y
+      se le manda el mensaje con el número de Javier. Afecta también a los clientes de la tienda: decidir más adelante.
 - [ ] **Más adelante:** mensajes de recuperación («¿sigue interesado?»). Hay que definir reglas: a quién, cuándo, cuántas veces.
       Fuera de las 24 h de WhatsApp necesitan una plantilla aprobada por Meta (texto a aprobar por Javier).
 - [ ] **Futuro:** aceptar crédito hipotecario o BIESS → avisar a los anotados como «interesado con financiamiento».
