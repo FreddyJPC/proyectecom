@@ -554,7 +554,9 @@ const fichaBase = (sku, nombre, estado, precio, costo, sugerido, stock, extra = 
   creadoEn: ago(9000), actualizadoEn: ago(60), historial: [],
   // ADR-012: de dónde viene el producto, cómo se envía y sus fotos. Un producto de Rocketfy trae el envío en el precio.
   id: ++siguienteIdProducto, proveedor: "rocketfy", proveedorNombre: "Rocketfy", categoriaId: null, categoria: null, costoPropio: null, controlaStock: true,
-  envioIncluido: true, costoFleteEstimado: null, entregas: [], imagenes: [], ...extra,
+  envioIncluido: true, costoFleteEstimado: null, entregas: [], imagenes: [],
+  // Tienda web (fase F1, migración 043): apagada por defecto.
+  webPublicado: false, webSlug: null, webDestacado: false, webOrden: null, ...extra,
 });
 let siguienteIdProducto = 100;
 const productosBot = [
@@ -598,8 +600,13 @@ const svgFoto = (ruta) => {
 let siguienteIdImagen = 1;
 let siguienteIdEntrega = 10;
 const nuevaImagen = (carpeta, orden, video = false) => { const storagePath = `${carpeta}/${video ? "video" : "foto"}-${siguienteIdImagen}.${video ? "mp4" : "jpg"}`; return { id: siguienteIdImagen++, url: urlFoto(storagePath), storagePath, orden, tipo: video ? "video" : "imagen" }; };
-const categorias = [{ id: 1, nombre: "Calzado", activo: true }, { id: 2, nombre: "Ropa", activo: true }, { id: 3, nombre: "Accesorios", activo: true }];
-let siguienteIdCategoria = 4;
+const categorias = [
+  { id: 1, nombre: "Calzado", activo: true, slug: "calzado", webVisible: true, orden: 1 },
+  { id: 2, nombre: "Ropa", activo: true, slug: "ropa", webVisible: true, orden: null },
+  { id: 3, nombre: "Accesorios", activo: true, slug: "accesorios", webVisible: false, orden: null },
+  { id: 4, nombre: "Temporada pasada", activo: false, slug: "temporada-pasada", webVisible: true, orden: null },
+];
+let siguienteIdCategoria = 5;
 const nombreCategoria = (id) => categorias.find((c) => c.id === id)?.nombre ?? null;
 const propio = (sku, nombre, estado, precio, costo, stock, extra = {}) => {
   const f = fichaBase(sku, nombre, estado, precio, null, null, stock, {
@@ -613,7 +620,8 @@ const zapatos = propio("PROP-0001", "Zapatos de cuero", "activo", "45.00", "28.0
   descripcion: "Zapatos de cuero genuino, hechos a mano en Cuenca. Suela antideslizante y plantilla acolchada.", tiempoEntrega: "1 a 2 días en Cuenca; 3 a 5 días al resto del país",
   variantes: "Talla 38 al 43; negro y café", preguntasFrecuentes: "¿Son de cuero real? Sí, 100 % cuero.", categoriaId: 1, envioIncluido: false, costoFleteEstimado: null,
   publicadoEn: ago(1200), publicadoPor: "freddy@azoshop.ec", actualizadoEn: ago(90), maxUnidadesPorPedido: 3,
-  historial: [{ accion: "publicado", usuario: "freddy@azoshop.ec", cambios: { estado: ["borrador", "activo"] }, creadoEn: ago(1200) }, { accion: "creado", usuario: "freddy@azoshop.ec", cambios: { desde: "propio" }, creadoEn: ago(1500) }],
+  webPublicado: true, webSlug: "zapatos-de-cuero", webDestacado: true, webOrden: 1,
+  historial: [{ accion: "web", usuario: "freddy@azoshop.ec", cambios: { web_publicado: [false, true], web_slug: [null, "zapatos-de-cuero"] }, creadoEn: ago(1100) }, { accion: "publicado", usuario: "freddy@azoshop.ec", cambios: { estado: ["borrador", "activo"] }, creadoEn: ago(1200) }, { accion: "creado", usuario: "freddy@azoshop.ec", cambios: { desde: "propio" }, creadoEn: ago(1500) }],
 });
 zapatos.categoria = nombreCategoria(1);
 zapatos.entregas = [
@@ -654,6 +662,7 @@ const resumenBot = (f) => ({
   pedidos30d: PEDIDOS_30D[f.sku] ?? 0, margenEnRiesgo: margenEnRiesgo(f), sku: f.sku, nombre: f.nombre, estado: f.estado, precio: f.precio, costoRocketfy: f.costoRocketfy, stockUltimo: f.stockUltimo,
   maxUnidadesPorPedido: f.maxUnidadesPorPedido, imagenUrl: f.imagenes[0]?.url ?? f.imagenUrl, publicadoEn: f.publicadoEn, actualizadoEn: f.actualizadoEn,
   proveedor: f.proveedor, proveedorNombre: f.proveedorNombre, categoria: f.categoria, controlaStock: f.controlaStock, envioIncluido: f.envioIncluido,
+  webPublicado: !!f.webPublicado,
 });
 function verificarBot(f) {
   const bloqueos = [], avisos = [];
@@ -1178,6 +1187,20 @@ function manejarProductosBot(req, res, p, q, send) {
       return send(detalleBot(f));
     }
     if (accion === "actualizar-rocketfy") { f.stockActualizadoEn = new Date().toISOString(); f.actualizadoEn = f.stockActualizadoEn; return send(detalleBot(f)); }
+    // Tienda web (fase F1): espejo reducido de ProductosBotService.guardar_web.
+    if (accion === "web" && req.method === "PUT") {
+      if (f.estado === "archivado") return send({ error: "Un producto archivado no se puede editar: restáuralo primero." }, 409);
+      let slug = (body.slug || "").trim().toLowerCase();
+      if (slug && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return send({ error: "Datos inválidos.", bloqueos: ["La dirección solo puede tener letras minúsculas sin tildes, números y guiones (por ejemplo: set-3-en-1)."] }, 422);
+      if (slug && productosBot.some((x) => x.sku !== f.sku && x.webSlug === slug)) return send({ error: "Datos inválidos.", bloqueos: ["Esa dirección ya la usa otro producto: elige otra."] }, 422);
+      if (!slug && body.publicado) slug = f.nombre.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "producto";
+      if (body.publicado && !f.imagenes.some((i) => i.tipo !== "video")) return send({ error: "Datos inválidos.", bloqueos: ["Sube al menos una foto a la ficha antes de mostrarlo en la tienda web."] }, 422);
+      const nuevos = { webPublicado: !!body.publicado, webSlug: slug || null, webDestacado: !!body.destacado, webOrden: body.orden ?? null };
+      const cambios = {};
+      for (const [k, v] of Object.entries(nuevos)) if (f[k] !== v) cambios[k.replace(/[A-Z]/g, (m) => "_" + m.toLowerCase())] = [f[k], v];
+      if (Object.keys(cambios).length) { Object.assign(f, nuevos); hist(f, "web", cambios); }
+      return send(detalleBot(f));
+    }
     const regla = ACCIONES_BOT[accion];
     if (!regla) return send({ error: "mock: acción no implementada " + accion }, 404);
     if (!regla[0].includes(f.estado)) return send({ error: `No se puede ${accion} un producto que está en estado '${f.estado}'.` }, 409);
@@ -1290,19 +1313,33 @@ function manejarVentas(req, res, p, send) {
     return send(respuesta({ stockDevuelto: devuelto }));
   });
 }
+
 function manejarCategorias(req, res, p, send) {
   let raw = "";
   req.on("data", (c) => (raw += c));
   req.on("end", () => {
     const conteo = (id) => productosBot.filter((f) => f.categoriaId === id).length;
-    if (req.method === "GET") return send(categorias.map((c) => ({ ...c, productos: conteo(c.id) })));
+    if (req.method === "GET") {
+      const todas = new URL(req.url, "http://x").searchParams.get("incluirInactivas") === "true";
+      return send(categorias.filter((c) => todas || c.activo).map((c) => ({ ...c, productos: conteo(c.id) })));
+    }
     if (req.method === "POST") {
       const nombre = String((raw ? JSON.parse(raw) : {}).nombre || "").trim();
       if (!nombre) return send({ error: "Datos inválidos.", detalle: { nombre: ["Escribe el nombre de la categoría."] } }, 422);
       if (categorias.some((c) => c.nombre.toLowerCase() === nombre.toLowerCase())) return send({ error: `Ya existe la categoría «${nombre}».` }, 409);
-      const nueva = { id: siguienteIdCategoria++, nombre, activo: true };
+      const nueva = { id: siguienteIdCategoria++, nombre, activo: true, slug: nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), webVisible: true, orden: null };
       categorias.push(nueva);
       return send({ ...nueva, productos: 0 }, 201);
+    }
+    const m = p.match(/^\/categorias-producto\/(\d+)$/);
+    if (req.method === "PATCH" && m) {
+      const c = categorias.find((x) => x.id === Number(m[1]));
+      if (!c) return send({ error: `No existe la categoría ${m[1]}.` }, 404);
+      const d = raw ? JSON.parse(raw) : {};
+      if (d.slug !== undefined && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(d.slug)) return send({ error: "Datos inválidos.", detalle: { slug: ["Solo letras minúsculas sin tildes, números y guiones."] } }, 422);
+      if (d.slug && categorias.some((x) => x.id !== c.id && x.slug === d.slug)) return send({ error: `Ya existe una categoría con la dirección «${d.slug}».` }, 409);
+      for (const k of ["nombre", "activo", "slug", "webVisible", "orden"]) if (d[k] !== undefined) c[k] = d[k];
+      return send({ ...c, productos: conteo(c.id) });
     }
     send({ error: "mock: método no implementado" }, 405);
   });
@@ -1333,6 +1370,71 @@ function manejarCuentas(req, res, p, send) {
     if (i < 0) return send({ error: `No existe la cuenta ${id}.` }, 404);
     if (req.method === "PATCH") { cuentasBancarias[i] = { ...cuentasBancarias[i], ...cuerpo, identificacion: cuerpo.identificacion === "" ? null : (cuerpo.identificacion ?? cuentasBancarias[i].identificacion) }; return send(cuentasBancarias[i]); }
     if (req.method === "DELETE") { cuentasBancarias.splice(i, 1); return send({ status: "ok" }); }
+    send({ error: "mock: método no implementado" }, 405);
+  });
+}
+
+
+// ---------- Negocio y equipo (F4, migración 045) ----------
+// ROL=dueno (por defecto) | asesor | lectura | sin-acceso: con qué permiso entra la cuenta del login falso.
+const ROL_SESION = process.env.ROL || "dueno";
+const NOMBRES_ROL = { dueno: "Dueño", asesor: "Asesor", lectura: "Solo lectura" };
+const empresaDemo = { id: 1, nombre: "AzoShop", actualizadaEn: ago(60 * 24 * 3), actualizadoPor: "migración 045" };
+const equipoDemo = [
+  { usuarioId: USER.id, correo: USER.email, rol: ROL_SESION === "sin-acceso" ? "dueno" : ROL_SESION, desde: ago(60 * 24 * 3), ultimoIngreso: ago(2) },
+  { usuarioId: "00000000-0000-0000-0000-0000000000a2", correo: "ventas@ejemplo.ec", rol: "dueno", desde: ago(60 * 24 * 3), ultimoIngreso: ago(60 * 26) },
+  { usuarioId: "00000000-0000-0000-0000-0000000000a3", correo: "asesora.quito@ejemplo.ec", rol: "asesor", desde: ago(60 * 24 * 2), ultimoIngreso: ago(45) },
+  { usuarioId: "00000000-0000-0000-0000-0000000000a4", correo: "contadora@ejemplo.ec", rol: "lectura", desde: ago(60 * 24), ultimoIngreso: null },
+];
+const sinAccesoDemo = [{ usuarioId: "00000000-0000-0000-0000-0000000000b1", correo: "nuevo.asesor@ejemplo.ec", desde: ago(60 * 5), ultimoIngreso: null }];
+const equipoDto = () => ({
+  miembros: equipoDemo
+    .map((m) => ({ ...m, rolNombre: NOMBRES_ROL[m.rol], esTuCuenta: m.usuarioId === USER.id }))
+    .sort((a, b) => (a.rol === "dueno" ? 0 : 1) - (b.rol === "dueno" ? 0 : 1)),
+  sinAcceso: sinAccesoDemo,
+});
+function manejarEquipo(req, res, p, send) {
+  let raw = "";
+  req.on("data", (c) => (raw += c));
+  req.on("end", () => {
+    const cuerpo = raw ? JSON.parse(raw) : {};
+    if (ROL_SESION === "sin-acceso") return send({ error: "Tu cuenta no tiene acceso a este panel. Pídele al dueño del negocio que te lo dé.", sinAcceso: true }, 403);
+    if (p === "/sesion") return send({ usuarioId: USER.id, correo: USER.email, empresaId: 1, empresaNombre: empresaDemo.nombre, rol: ROL_SESION, rolNombre: NOMBRES_ROL[ROL_SESION] });
+    if (p === "/empresa" && req.method === "GET") return send(empresaDemo);
+    if (ROL_SESION !== "dueno" && (req.method !== "GET" || p.startsWith("/equipo"))) {
+      const mensaje = p.startsWith("/equipo") && req.method === "GET" ? "Solo el dueño del negocio puede ver y cambiar el equipo." : ROL_SESION === "lectura" ? "Tu cuenta es de solo lectura: puedes mirar, pero no cambiar nada. Si hace falta, pídeselo al dueño." : "Esto solo lo puede cambiar el dueño del negocio.";
+      return send({ error: mensaje, sinPermiso: true }, 403);
+    }
+    if (p === "/empresa" && req.method === "PUT") {
+      const nombre = String(cuerpo.nombre || "").replace(/\s+/g, " ").trim();
+      if (!nombre || nombre.length > 60 || /[{}<>]/.test(nombre)) return send({ error: "Datos inválidos.", detalle: { nombre: ["El nombre debe tener de 1 a 60 caracteres, sin { } < >."] } }, 422);
+      Object.assign(empresaDemo, { nombre, actualizadaEn: new Date().toISOString(), actualizadoPor: USER.email });
+      return send(empresaDemo);
+    }
+    if (p === "/equipo" && req.method === "GET") return send(equipoDto());
+    const id = decodeURIComponent(p.split("/")[2] || "");
+    const i = equipoDemo.findIndex((m) => m.usuarioId === id);
+    const duenos = equipoDemo.filter((m) => m.rol === "dueno").length;
+    const ultimoDueno = i >= 0 && equipoDemo[i].rol === "dueno" && duenos === 1;
+    if (req.method === "PUT") {
+      if (!NOMBRES_ROL[cuerpo.rol]) return send({ error: "Datos inválidos.", detalle: { rol: ["El permiso no existe."] } }, 422);
+      if (ultimoDueno && cuerpo.rol !== "dueno") return send({ error: "El negocio no puede quedarse sin dueño: primero haz dueño a otra persona." }, 409);
+      if (i >= 0) equipoDemo[i].rol = cuerpo.rol;
+      else {
+        const j = sinAccesoDemo.findIndex((c) => c.usuarioId === id);
+        if (j < 0) return send({ error: "Esa cuenta no existe." }, 404);
+        const [c] = sinAccesoDemo.splice(j, 1);
+        equipoDemo.push({ usuarioId: c.usuarioId, correo: c.correo, rol: cuerpo.rol, desde: new Date().toISOString(), ultimoIngreso: c.ultimoIngreso });
+      }
+      return send(equipoDto());
+    }
+    if (req.method === "DELETE") {
+      if (i < 0) return send({ error: "Esa cuenta no está en el equipo." }, 404);
+      if (ultimoDueno) return send({ error: "El negocio no puede quedarse sin dueño: primero haz dueño a otra persona." }, 409);
+      const [m] = equipoDemo.splice(i, 1);
+      sinAccesoDemo.push({ usuarioId: m.usuarioId, correo: m.correo, desde: m.desde, ultimoIngreso: m.ultimoIngreso });
+      return send(equipoDto());
+    }
     send({ error: "mock: método no implementado" }, 405);
   });
 }
@@ -1608,8 +1710,9 @@ const server = http.createServer((req, res) => {
     if (p === "/anuncios" || p.startsWith("/anuncios/")) return manejarAnuncios(req, res, p, send);
     if (p === "/leads" || p.startsWith("/leads/") || p.startsWith("/contactos/")) return manejarLeads(req, res, p, q, send);
     if (p.startsWith("/ventas/")) return manejarVentas(req, res, p, send);
-    if (p === "/categorias-producto") return manejarCategorias(req, res, p, send);
+    if (p === "/categorias-producto" || p.startsWith("/categorias-producto/")) return manejarCategorias(req, res, p, send);
     if (p === "/cuentas-bancarias" || p.startsWith("/cuentas-bancarias/")) return manejarCuentas(req, res, p, send);
+    if (p === "/sesion" || p === "/empresa" || p === "/equipo" || p.startsWith("/equipo/")) return manejarEquipo(req, res, p, send);
     if (p.startsWith("/inmuebles") || p.startsWith("/visitas") || p.startsWith("/numeros-whatsapp")) return manejarInmuebles(req, res, p, q, send);
     if (p.startsWith("/meta/")) return manejarMeta(req, res, p, send);
     if (p.startsWith("/precios/")) return manejarPrecios(req, res, p, q, send);

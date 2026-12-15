@@ -17,6 +17,8 @@ alter table inmuebles add column if not exists telefono_llamadas text;
 
 create table if not exists inmuebles_interesados (
     id               bigserial primary key,
+    -- Multiempresa (ADR-021): toda tabla nueva lleva su empresa.
+    empresa_id       bigint not null default 1 references empresas (id) on delete restrict,
     inmueble_id      bigint not null references inmuebles (id) on delete restrict,
     conversacion_id  bigint references conversaciones (id) on delete restrict,
     contacto_id      bigint references contactos (id) on delete restrict,

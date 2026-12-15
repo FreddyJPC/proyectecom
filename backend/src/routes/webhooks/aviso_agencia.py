@@ -29,6 +29,7 @@ from src.config.parametros import parametros
 logger = logging.getLogger(__name__)
 
 # El texto de la plantilla tal como se aprobó en Meta: se usa para dejar en el chat lo que el cliente recibió.
+# Lleva «AzoShop» porque así lo aprobó Meta (fase F4): el nombre de otro negocio necesitaría su propia plantilla aprobada.
 TEXTO_PLANTILLA = (
     "Hola {nombre}, tu pedido de AzoShop ya llegó a la agencia de Servientrega {agencia} y está listo para retirar. Lleva tu "
     "cédula y este número de guía: {guia}. Puedes ver el estado aquí: {enlace}. ¡Gracias por tu compra!"

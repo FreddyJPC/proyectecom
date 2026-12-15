@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 from src.integrations.telegram import get_telegram_notifier
+from src.integrations.tienda_web import enlace_de_seguimiento
 from src.routes.anuncios.servicio import AnuncioServicio
 from src.routes.ventas.reglas import acciones_disponibles
 
@@ -155,5 +156,7 @@ class GestionService:
             "venta_cancelada_en": _iso(fila.get("venta_cancelada_en")),
             "venta_cancelada_por": fila.get("venta_cancelada_por"),
             "venta_motivo_cancelacion": fila.get("venta_motivo_cancelacion"),
+            # F3: el enlace «Seguir mi pedido» para mandárselo al cliente (None hasta que la tienda nueva tenga su dominio).
+            "enlace_seguimiento": enlace_de_seguimiento(fila.get("venta_codigo_seguimiento")),
             **acciones,
         }

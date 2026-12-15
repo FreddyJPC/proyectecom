@@ -128,7 +128,7 @@ class TestWorker:
         principal.enviar_texto.assert_called_once_with("593990001101", "Hola, soy Victoria.")
 
     def test_fuera_de_horario_la_casa_espera_y_victoria_no(self, monkeypatch):
-        """Asistente de la casa (entrada 0.0.190): de 1:00 a 6:00 no responde; la tarea queda pendiente hasta las 6:00."""
+        """Asistente de la casa (entrada 0.0.205): de 1:00 a 6:00 no responde; la tarea queda pendiente hasta las 6:00."""
         from datetime import datetime
 
         from src.routes.whatsapp import worker as modulo

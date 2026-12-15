@@ -35,7 +35,7 @@ const ORIGENES: Record<string, string> = {
   todos: "Todos los orígenes",
   directo: "Directo",
   anuncio: "Anuncio",
-  web_formulario: "Formulario web",
+  tienda_web: "Tienda web",
 };
 
 const FILTRO_CANALES: Record<string, string> = { todos: "Todos los canales", ...CANALES };

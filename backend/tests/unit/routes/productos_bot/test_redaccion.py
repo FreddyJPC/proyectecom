@@ -325,3 +325,9 @@ class TestOrdenDeLasAlertas:
         borrador.alertas = [Alerta("descripcion", "Falta la garantía.", ORIGEN_IA)]
         b = verificar_borrador(borrador, "datos")
         assert [a.origen for a in b.alertas] == [ORIGEN_VERIFICACION, ORIGEN_IA]
+
+
+def test_el_redactor_trabaja_para_el_negocio_configurado():
+    """Fase F4: antes decía «para AzoShop» fijo."""
+    assert construir_system(False, "Casa Linda").startswith("Eres redactor de fichas de producto para Casa Linda,")
+    assert "{nombre_negocio}" not in construir_system(True, "Casa Linda")

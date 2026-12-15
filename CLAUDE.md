@@ -9,12 +9,13 @@
 ## 1. Qué es el proyecto
 **PROYECTECOM** es el sistema operativo de **AzoShop** (dropshipping en
 Ecuador, venta por WhatsApp con cobro contra entrega, logística con
-Rocketfy). Tres piezas en un **monorepo** (ADR-008):
+Rocketfy). Piezas en un **monorepo** (ADR-008):
 
 | Carpeta | Qué es | Producción |
 |---|---|---|
 | `backend/` | API Flask + webhooks + jobs + bot Victoria (Claude) | Railway |
 | `frontend/` | Dashboard Next.js (pedidos, incidencias, catálogo, métricas, conversaciones) | Vercel |
+| `tienda/` | Tienda pública azoshopec.com (Next.js, solo lee `/publico/*`; ADR-020 F2) | Vercel `azoshop-tienda` (proyecto aparte; sin dominio hasta el cambio, #107) |
 | `docs/`, `docs_para_claude/` | Documentación del proveedor y del proyecto | — |
 
 Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
@@ -26,6 +27,7 @@ Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
 3. `docs/DESPLIEGUE.md` si el tema es producción.
 4. `frontend/AGENTS.md` antes de tocar el frontend (esta versión de Next.js
    tiene cambios incompatibles; leer la guía en `node_modules/next/dist/docs/`).
+   Lo mismo con `tienda/AGENTS.md` y `tienda/README.md` antes de tocar la tienda.
 5. `RESUMEN_FASE1.md` para una visión general en lenguaje llano.
 
 ## 3. Cómo trabajar con Freddy
@@ -45,6 +47,15 @@ Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
 - Pronombres: neutros si no están dados.
 
 ## 4. Reglas que no se rompen
+**Calidad de lo que se construye (pedido por Freddy el 2026-12-11)**
+- En cada cosa que se desarrolle, aplicar las **mejores prácticas** en todo:
+  URLs limpias y estables, buena forma de servir el contenido (caché,
+  rendimiento, SEO), diseño **escalable**, y código **limpio, mantenible y
+  modular** (cada pieza con una sola responsabilidad, sin duplicar lógica).
+- No construir lo que no aporta: si algo no tiene uso real (por ejemplo, los
+  enlaces y productos de la tienda vieja, que nunca tuvo clientes), no se hace,
+  y si ya se hizo se quita en vez de mantenerlo.
+
 **Seguridad**
 - Nunca escribir valores de secretos en el repo, en commits, en la bitácora
   ni en el chat. Solo nombres de variables. `backend/.env` está ignorado por
@@ -74,6 +85,16 @@ Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
   manda sobre los hechos y estos sobre Victoria; «ganado» lo pone la venta, nunca la IA. **Nunca escribirle a un cliente por
   iniciativa propia sin pasar por el seguimiento (`jobs/seguimiento`)**: respeta «no contactar», un envío de cada tipo por
   contacto de por vida, tope y horario, y viene apagado. No crear ni cambiar plantillas de Meta sin el visto bueno de Freddy al texto.
+- **Tienda web (ADR-020):** `/publico/*` es lo único sin login además de `/health` y los webhooks, y solo lectura. Responde con
+  **lista blanca de campos** (servicio + esquema): nunca costos, proveedor, márgenes, notas internas ni la foto de Rocketfy. Un campo
+  nuevo hacia la web se agrega a propósito en los dos lugares y lo cubre el test de fugas (`tests/unit/routes/publico`). Un producto
+  sale en la web solo si el dueño lo marcó, está activo (o agotado) y tiene una foto subida.
+- **Multiempresa y permisos (ADR-021, F4):** **toda tabla nueva lleva `empresa_id bigint not null default 1`** con llave a
+  `empresas` (lo vigila `tests/unit/test_empresas_en_tablas.py`). Solo entra al panel quien está en `usuarios_empresa` (dueño /
+  asesor / solo lectura); los permisos se deciden SOLO en `src/config/acceso.py`: **una ruta nueva que cambia algo queda solo para
+  el dueño** salvo que se agregue a propósito a la lista del asesor. El negocio nunca queda sin dueño. **No escribir «AzoShop» en
+  textos para el cliente ni en instrucciones de IA**: se usa `negocio.nombre()` (`src/config/negocio.py`) o `{nombre_negocio}` en
+  las instrucciones de Victoria. En las pruebas la cuenta es dueña; para probar permisos, `como_rol(...)` o el marcador `acceso_real`.
   **Única excepción aprobada (entrada 0.0.181):** el aviso del envío «ya está en la agencia» (`routes/webhooks/aviso_agencia.py`,
   plantilla `pedido_en_agencia`): una vez por pedido, nunca a «no contactar», con interruptor `entrega.avisar_cliente_en_agencia`.
 - **Una venta, varios pedidos (entrada 0.0.181):** Rocketfy separa los productos de proveedores distintos; cada pedido es una fila de
@@ -100,7 +121,7 @@ Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
 - **Inmuebles (ADR-019):** las conversaciones de propiedades las atiende un asistente APARTE de Victoria
   (`routes/inmuebles/`): informa y anota visitas, nunca vende, negocia ni confirma una visita (la confirma el dueño en la
   Agenda). Quién atiende lo decide el anuncio o el número (`numeros_whatsapp`); la respuesta sale del mismo número
-  (`registro.para_conversacion`). Bitácora propia: `docs/BITACORA_INMUEBLES.md`. **Versión 2 (entrada 0.0.190, casa de Sauces 8):**
+  (`registro.para_conversacion`). Bitácora propia: `docs/BITACORA_INMUEBLES.md`. **Versión 2 (entrada 0.0.205, casa de Sauces 8):**
   habla en primera persona como la persona del parámetro (Javier, hijo del dueño) pero **nunca dice que es una persona**: si el cliente
   pregunta o insinúa que es un bot, **pasa al dueño en silencio**; todo paso al dueño es en silencio (sin despedida). La bienvenida la manda
   el CÓDIGO tal cual (ficha). Ante cualquier cifra u oferta no opina: pasa el «contacto para ofertas» de la ficha. Los teléfonos de la
@@ -145,7 +166,7 @@ PostgreSQL 16 (`/usr/lib/postgresql/16/bin`):
    `WHATSAPP_WEBHOOK_VERIFY_TOKEN=token-secreto-de-prueba`, y
    `SUPABASE_DB_URL=postgresql://postgres@localhost:5433/postgres`.
 4. `python tools/apply_migrations.py` y luego `python -m pytest -q`
-   desde `backend/`. Estado actual: **2950 tests pasando**.
+   desde `backend/`. Estado actual: **3216 tests pasando**.
 
 **Interfaz (frontend)** — sistema de diseño definido en ADR-009
 - Colores y estados **solo con tokens** de `src/app/globals.css` (`bg-primary`,
@@ -171,6 +192,10 @@ PostgreSQL 16 (`/usr/lib/postgresql/16/bin`):
   debe dar **SIN VIOLACIONES**; revisar capturas en escritorio y móvil, claro y
   oscuro (ver el README de esa carpeta). Antes de tocar Next.js, leer
   `frontend/AGENTS.md`.
+- **Tienda (`tienda/`)**: `npm run lint`, `npx next build` y `node tools/revisar.mjs` contra la API simulada
+  (`tienda/tools/README.md`) deben terminar en **TODO OK** (axe sin violaciones, sin desborde a 390 px y los recorridos).
+  Textos para todo Ecuador, **nunca pago con tarjeta**, plazos y costos de envío solo los que vienen del panel, nada de
+  marcas de terceros. Sin login, carrito ni Supabase: la tienda solo lee `/publico/*`.
 
 ## 6. Control de producción: qué puedo hacer hoy y qué falta
 La meta de Freddy es trabajar desde cualquier lugar y que Claude opere el
@@ -256,8 +281,28 @@ posible y rotarlos.
   se protege con su propio login de Supabase.
   Rediseño de UI (PR #2) **en producción** desde 2026-10-30; despliegue anterior
   `dpl_CnBrKTfkEWvBhHVukppr2T11cxnz` disponible para volver atrás.
-- Dominio `azoshopec.com` (Spaceship, DNS básico): `www` y `@` son la tienda
-  pública (Vercel, otro proyecto) y el correo se reenvía por Spaceship: **no
+- Vercel: `azoshop-tienda` (`prj_H1ZXFYCXAyA9JK3H2f1cvJL8tTdS`, *Root Directory* `tienda`) **en producción en
+  `https://azoshopec.com` desde 2026-12-11 (0.0.196)**; antes, sin dominio desde 2026-12-10 (0.0.191): `https://azoshop-tienda.vercel.app`, con *Vercel Authentication* (solo la
+  abre la cuenta de Vercel de Freddy; los dominios propios quedan públicos). Solo se reconstruye si cambia
+  `tienda/` (*Ignored Build Step*). El proxy de la sesión no deja entrar a `*.vercel.app`: revisar con
+  `web_fetch_vercel_url`. `TIENDA_WEB_REVALIDAR_SECRETO` ya está en Vercel y Railway; la URL del aviso se
+  pone al cambiar el dominio, junto con `TIENDA_WEB_URL` (F3: el enlace «Seguir mi pedido» del panel).
+- «Seguir mi pedido» (F3, migración 044, **en producción desde 2026-12-10, 0.0.193**): cada venta tiene `ventas.codigo_seguimiento` (al azar, único) y
+  `GET /publico/seguimiento/<código>` arma lo que ve el cliente con lista blanca en
+  `routes/publico/seguimiento.py` (nunca dirección, teléfono, cédula ni costos; `private, no-store`).
+- **Pantalla «Categorías» (F2c) y retiro de «Traer de la tienda vieja» (migración 047) — 2026-12-11, 0.0.201:** `/catalogo/categorias`
+  (nombre, dirección, visible en la web, orden, activa) sobre `PATCH /categorias-producto/<id>`. La herramienta de F2b
+  (0.0.198) se quitó por decisión de Freddy (la tienda vieja nunca tuvo clientes; 0.0.200) y la 047 borra su tabla: 47
+  migraciones. Las direcciones viejas `/tienda/<id>` y `/product/<id>` van al catálogo (`tienda/next.config.ts`).
+- **Archivo de la tienda vieja (F5, migración 048) — 2026-12-11, 0.0.202:** tabla `archivo_tienda_vieja` con la copia
+  de pedidos, facturas, perfiles, direcciones y cuentas de la base vieja (una fila por tabla, con huella md5). Ningún código la
+  lee; se guarda por los comprobantes (SRI). 48 migraciones.
+- **Multiempresa paso 1 y equipo con permisos (F4, ADR-021, migración 045) — en producción desde 2026-12-10, 0.0.195**
+  (PR #67; 45 migraciones; Railway `f840e8ea`, panel `dpl_7zoEDjRcGGBKMoDh7GTHCqagVV1h`; reversa: Railway `f6a63405`, panel
+  `dpl_EVSnsz2E2Yy25eP8UFWCDZjFMh5h`). Solo entra al panel quien está en `usuarios_empresa`: hoy la cuenta de Freddy, como dueño. Para
+  sumar a alguien: su cuenta en Supabase (Authentication → Users → Add user) y el permiso en Parámetros → Tu negocio y tu equipo.
+- Dominio `azoshopec.com` (Spaceship, DNS básico): `@` y `www` son la tienda
+  pública **nueva** (Vercel `azoshop-tienda` desde 2026-12-11, entrada 0.0.196; `www` redirige a `azoshopec.com`; el proyecto viejo `azo-shop-front-end` queda sin dominio, para volver atrás) y el correo se reenvía por Spaceship: **no
   tocar esos registros**. Para el panel: `app.azoshopec.com` → Vercel y
   `api.azoshopec.com` → Railway (en configuración, ver `PROGRESS.md` 0.0.50).
   **Vence el 2027-11-27** (registrado por 2 años) **sin renovación automática** (pendiente #26; verificado con Spaceship el 2026-11-02: antes figuraba por error 2026-11-27).
@@ -279,7 +324,7 @@ posible y rotarlos.
   Parámetros del sistema: ya son 16 (nuevo `bot.max_fotos_por_envio`). Los 2 productos que
   había siguen siendo de Rocketfy. **Aún no se ha probado una venta propia real** (pendiente
   #61); las fotos por WhatsApp siguen apagadas (pendiente #58). Hay una sola cuenta en
-  Supabase Auth: no abrir el registro de usuarios (pendiente #65).
+  Supabase Auth: no abrir el registro de usuarios (el #65 se cerró en F4: ahora una cuenta nueva no entra sin permiso del dueño).
 - **Cancelar y cobrar ventas propias (ADR-012, desplegado 2026-11-08, PR #21):** migración 022
   (`ventas.cobrada_*`, `cancelada_*`, `ventas_lineas.stock_descontado`) aplicada en Supabase
   (22 migraciones). Botones «Marcar cobrada», «Deshacer cobro» y «Cancelar venta» en cada
@@ -346,6 +391,7 @@ posible y rotarlos.
   2026-12-04 (PR #63, sin migración; 89 parámetros; Railway `0085e541`, Vercel `dpl_61sPDLEe…`; reversa: Railway `c3278af4`, Vercel
   `dpl_EfNygkNc…`).** La alerta y el vínculo automático necesitan encender `meta_anuncios` con los permisos `ads_read` (F0b). **No probado con
   la IA real.**
+- **Asistente de la casa de Sauces 8, versión 2 (entrada 0.0.205, migración **049**) — en despliegue 2026-12-15:** bienvenida fija del código, persona «Javier, hijo del dueño», ofertas al contacto del papá, interesados, visita «Esperando al cliente», horario 6:00–1:00 y paso al dueño en silencio. Camino B: atiende el número de Victoria; el anuncio de la casa aún apunta al número viejo.
 - Código listo para desplegar: firma del webhook de WhatsApp, jobs bajo
   gunicorn (`ENABLE_SCHEDULER`), `gunicorn.conf.py`, `/health`.
 - **Pendiente:** crear el servicio en Railway y cargar variables, desplegar el

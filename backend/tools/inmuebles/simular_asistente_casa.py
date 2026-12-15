@@ -1,4 +1,4 @@
-"""Simulación del asistente de la casa de Sauces 8 (entrada 0.0.190) con la IA REAL y repositorios en memoria: nada toca WhatsApp, Telegram ni la base de
+"""Simulación del asistente de la casa de Sauces 8 (entrada 0.0.205) con la IA REAL y repositorios en memoria: nada toca WhatsApp, Telegram ni la base de
 producción. Uso, desde backend/ con el entorno de pruebas y ANTHROPIC_API_KEY válida:
     python tools/inmuebles/simular_asistente_casa.py .   (SOLO=5 para un caso)
 Escribe el resultado en tools/inmuebles/resultado.md (no se sube: está en .gitignore)."""

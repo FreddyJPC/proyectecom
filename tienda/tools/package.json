@@ -1,0 +1,10 @@
+{
+  "name": "tienda-herramientas",
+  "private": true,
+  "type": "module",
+  "description": "Herramientas para probar la tienda sin la API real: API simulada, auditoría de accesibilidad y pruebas en el navegador (no se despliegan).",
+  "dependencies": {
+    "axe-core": "^4.10.0",
+    "playwright-core": "^1.50.0"
+  }
+}

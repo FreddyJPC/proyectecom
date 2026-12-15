@@ -43,6 +43,11 @@ export default function InstruccionesDeVictoriaPage() {
               <li>«Volver a las originales» hace que Victoria use al instante el texto que trae el programa.</li>
               <li>Si las instrucciones guardadas fallan o dejan de ser válidas, Victoria usa las originales: nunca se queda sin instrucciones.</li>
             </ul>
+            <h3>El nombre del negocio</h3>
+            <p>
+              Donde el texto dice <code>{"{nombre_negocio}"}</code>, Victoria pone el nombre que guardaste en <strong>Parámetros → Tu negocio y tu equipo</strong>. Si
+              cambias el nombre ahí, no hace falta tocar estas instrucciones. Escríbelo tal cual, con las llaves.
+            </p>
             <h3>Lo que no se puede cambiar</h3>
             <p>
               El total a cobrar, el stock, la cantidad máxima por pedido y la pausa de productos los decide el sistema, no el texto. Un texto peor puede empeorar el trato

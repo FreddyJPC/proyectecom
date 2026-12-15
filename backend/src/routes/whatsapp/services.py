@@ -27,6 +27,14 @@ from .worker import BotWorker
 logger = logging.getLogger(__name__)
 
 
+def referencia_web(texto: Optional[str]) -> Optional[str]:
+    """La dirección del producto que el cliente estaba viendo en la tienda web, si su mensaje trae «(ref web: …)» (lo agrega
+    el botón «Pedir por WhatsApp» de la tienda). None si no la trae."""
+    from src.routes.publico.slug import extraer_referencia_web  # perezoso: el bot no necesita cargar la API pública
+
+    return extraer_referencia_web(texto or "")
+
+
 class WebhookService:
     def __init__(
         self,
@@ -78,6 +86,8 @@ class WebhookService:
             self._conversaciones.actualizar_timestamp(conversacion["id"])
             if dto.referral:
                 self._reasignar_por_anuncio(conversacion, numero, dto.referral.get("source_id"))
+            elif conversacion.get("origen") == "directo" and referencia_web(dto.contenido):
+                self._marcar_llegada_web(conversacion)
 
         # 4. Guardar el mensaje del cliente.
         extras = {}
@@ -236,6 +246,15 @@ class WebhookService:
         except Exception:
             logger.exception("No se pudo reasignar el asistente de la conversación %s", conversacion.get("id"))
 
+    def _marcar_llegada_web(self, conversacion: dict) -> None:
+        """Un cliente que ya nos había escrito vuelve desde la tienda web (su mensaje trae «(ref web: …)»). Best-effort: si
+        falla, el mensaje se procesa igual y la conversación solo queda como «directo»."""
+        try:
+            self._conversaciones.marcar_llegada_web(conversacion["id"])
+            conversacion["origen"] = "tienda_web"
+        except Exception:
+            logger.exception("No se pudo marcar la llegada desde la tienda web (conversación %s)", conversacion.get("id"))
+
     def _crear_conversacion(self, dto: MensajeEntranteDTO, numero: Optional[str] = None) -> dict:
         # La presencia de "referral" es la señal de que el cliente llegó desde un anuncio (Click-to-WhatsApp). La
         # ventana gratuita de Meta ya NO se calcula aquí (era «72 h desde el primer mensaje», la regla anterior): se
@@ -254,6 +273,8 @@ class WebhookService:
                 ctwa_clid=dto.referral.get("ctwa_clid"),
                 **ruteo,
             )
+        # Sin anuncio: si el mensaje trae «(ref web: …)», el cliente tocó «Pedir por WhatsApp» en la tienda web.
+        origen = "tienda_web" if referencia_web(dto.contenido) else "directo"
         return self._conversaciones.crear(
-            id_externo=dto.id_externo, canal=dto.canal, nombre_perfil=dto.nombre_perfil, origen="directo", **ruteo
+            id_externo=dto.id_externo, canal=dto.canal, nombre_perfil=dto.nombre_perfil, origen=origen, **ruteo
         )

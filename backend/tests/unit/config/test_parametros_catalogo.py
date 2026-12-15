@@ -28,7 +28,7 @@ class TestInvariantesDelCatalogo:
         # 4 del aviso de ventas a Meta (interruptor, espera, antigüedad, intentos) + la tarea que los envía.
         # + 4 de entregas (retiro en agencia: interruptor, texto, indicación al repartidor, aviso de paquete en agencia).
         # + 2 de la entrada 0.0.187 (aviso si los anuncios dejan de gastar y vínculo automático de anuncios nuevos).
-        # + 3 y − 1 de la entrada 0.0.190 (asistente de la casa: relación con el dueño, horario de inicio y de fin; sale el mensaje al trabarse).
+        # + 3 y − 1 de la entrada 0.0.205 (asistente de la casa: relación con el dueño, horario de inicio y de fin; sale el mensaje al trabarse).
         assert len(CATALOGO) == 91
 
     def test_el_aviso_de_ventas_a_meta_viene_apagado_de_fabrica(self):

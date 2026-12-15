@@ -1,6 +1,6 @@
 # Plan de desarrollo: el asistente de la casa de Sauces 8 (versión 2 del módulo Inmuebles)
 
-> **Avance (2026-12-15):** Fases 1, 2 y 3 **hechas** (entrada 0.0.190: migración 049, backend, panel; 2950 tests; lint, build y
+> **Avance (2026-12-15):** Fases 1, 2 y 3 **hechas** (entrada 0.0.205: migración 049, backend, panel; 2950 tests; lint, build y
 > accesibilidad sin violaciones). Fase 5: **hecha** (pruebas automáticas y simulación de 16 casos con la IA real, todos correctos;
 > se ajustaron dos detalles de estilo). Pendientes: Fases 0, 4, 6 y 7 (con Freddy).
 

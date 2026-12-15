@@ -24,7 +24,7 @@ from src.routes.whatsapp.instrucciones import (
     validar,
 )
 
-HUECOS_RELLENOS = {"contexto_producto": "FICHA", "contexto_lead_actual": "LEAD", "fecha_actual": "HOY"}
+HUECOS_RELLENOS = {"contexto_producto": "FICHA", "contexto_lead_actual": "LEAD", "fecha_actual": "HOY", "nombre_negocio": "NEGOCIO"}
 
 
 def _validas(**cambios):
@@ -279,3 +279,19 @@ def test_la_garantia_antes_de_comprar_se_contesta_con_la_ficha():
     assert "pregunta ANTES de comprar qué garantía" in texto
     assert "devoluciones, garantías, o problemas con un\n  pedido anterior, usa pasar_a_asesor" not in texto
     assert "hacer válida una garantía" in texto
+
+
+class TestNombreDelNegocio:
+    """Fase F4: el nombre del negocio ya no está escrito en las instrucciones; el sistema pone el de Parámetros."""
+
+    def test_el_original_no_nombra_ninguna_marca(self):
+        assert "AzoShop" not in texto_original()
+        assert texto_original().count("{nombre_negocio}") == 5
+
+    def test_el_dueno_puede_usar_la_variable_en_lo_que_edita(self):
+        listo = ensamblar(_validas(intro="Eres Victoria, de {nombre_negocio}.")).format(**HUECOS_RELLENOS)
+        assert listo.startswith("Eres Victoria, de NEGOCIO.")
+
+    def test_otras_variables_no_existen_y_quedan_tal_cual(self):
+        listo = ensamblar(_validas(intro="Eres de {nombre_tienda} y {nombre_negocio}.")).format(**HUECOS_RELLENOS)
+        assert listo.startswith("Eres de {nombre_tienda} y NEGOCIO.")

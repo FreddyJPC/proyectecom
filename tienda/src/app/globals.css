@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+/*
+ * Colores y fuente de la tienda. Los verdes y naranjas son tonos oscuros a
+ * propósito: el texto blanco encima pasa el contraste mínimo de accesibilidad
+ * (4.5 a 1), que el verde claro típico de WhatsApp no cumple.
+ */
+@theme {
+  --font-sans: var(--font-satoshi), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-tinta: #0a0a0a;
+  --color-suave: #525252;
+  --color-linea: #e5e5e5;
+  --color-fondo: #fafafa;
+  --color-whatsapp: #15803d;
+  --color-whatsapp-oscuro: #166534;
+  --color-oferta: #c2410c;
+}
+
+/* Filas que se deslizan de lado (categorías, fotos) sin barra visible. */
+@utility sin-barra {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* En la ficha de producto ya hay una barra fija «Pedir por WhatsApp»:
+   el botón flotante general se oculta para que no se tapen. */
+body:has([data-barra-pedido]) [data-boton-flotante] {
+  display: none;
+}
+
+/* Textos que escribe Freddy en el panel: se respetan los saltos de línea. */
+.texto-del-panel {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

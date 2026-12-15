@@ -111,6 +111,8 @@ class PedidoDetalleDTO:
     aviso_agencia_en: Optional[str] = None
     aviso_agencia_detalle: Optional[str] = None
     venta_entregada_en: Optional[str] = None
+    # F3: el enlace «Seguir mi pedido» de la venta (None hasta que la tienda nueva tenga su dominio, ver tienda_web.py).
+    enlace_seguimiento: Optional[str] = None
     pedidos_de_la_venta: List[Dict[str, Any]] = field(default_factory=list)
     # Entrada 0.0.183: lo que cuesta despachar este pedido — lo real (si el dueño lo copió de Rocketfy) y el estimado.
     costo_logistico_real: Optional[str] = None

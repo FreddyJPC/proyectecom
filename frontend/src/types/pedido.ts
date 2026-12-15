@@ -54,6 +54,8 @@ export type PedidoDetalle = {
   avisoAgenciaEn: string | null;
   avisoAgenciaDetalle: string | null;
   ventaEntregadaEn: string | null;
+  /** Enlace «Seguir mi pedido» para mandárselo al cliente (F3). Vacío hasta que la tienda nueva tenga su dirección. */
+  enlaceSeguimiento?: string | null;
   /** Otros pedidos de Rocketfy de la misma venta (Rocketfy separa los productos de proveedores distintos). */
   pedidosDeLaVenta: PedidoDeLaVenta[];
   /** Entrada 0.0.183: lo que Rocketfy cobró DE VERDAD por despachar este pedido (lo copia el dueño). Null = no anotado. */

@@ -43,6 +43,9 @@ export function OrigenCliente({ conversacion }: { conversacion: ConversacionDeta
               <strong>Producto vinculado:</strong> Victoria lo usa para saber de qué hablar sin preguntar. Si el anuncio no está vinculado, ella pregunta qué producto quiere el cliente. Se vincula en <Link href="/anuncios">Anuncios</Link>.
             </li>
             <li>
+              <strong>Tienda web:</strong> el cliente tocó «Pedir por WhatsApp» en azoshopec.com. Su mensaje trae «(ref web: …)» con el producto que estaba viendo, y Victoria recibe su ficha.
+            </li>
+            <li>
               <strong>Ventana gratuita:</strong> si le respondes dentro de las 24 horas, Meta no cobra los mensajes (plantillas incluidas) durante hasta 7 días desde tu respuesta.
             </li>
           </ul>
@@ -54,7 +57,12 @@ export function OrigenCliente({ conversacion }: { conversacion: ConversacionDeta
         </InfoButton>
       </div>
 
-      {!anuncio ? (
+      {!anuncio && conversacion.origen === "tienda_web" ? (
+        <p className="flex items-center gap-2 text-sm">
+          <StatusBadge label="Tienda web" variant="neutral" />
+          <span className="text-muted-foreground">Escribió desde azoshopec.com con el botón «Pedir por WhatsApp».</span>
+        </p>
+      ) : !anuncio ? (
         <p className="flex items-center gap-2 text-sm">
           <StatusBadge label="Directo" variant="neutral" />
           <span className="text-muted-foreground">Escribió sin tocar un anuncio.</span>

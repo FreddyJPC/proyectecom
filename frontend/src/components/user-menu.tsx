@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { AvatarInitials } from "@/components/app/avatar-initials";
+import { useSesion } from "@/components/sesion-context";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,6 +20,7 @@ export function UserMenu() {
   const router = useRouter();
   const [email, setEmail] = useState<string | null>(null);
   const supabase = useMemo(() => createClient(), []);
+  const { sesion } = useSesion();
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
@@ -50,6 +52,12 @@ export function UserMenu() {
         <DropdownMenuLabel className="font-normal">
           <p className="text-xs text-muted-foreground">Sesión iniciada como</p>
           <p className="truncate text-sm font-medium">{email}</p>
+          {/* De qué negocio es la cuenta y con qué permiso entra (dueño, asesor o solo lectura). */}
+          {sesion && (
+            <p className="mt-1.5 truncate text-xs text-muted-foreground">
+              {sesion.empresaNombre} · <span className="font-medium text-foreground">{sesion.rolNombre}</span>
+            </p>
+          )}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handleSignOut} variant="destructive">

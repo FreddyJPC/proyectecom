@@ -1,6 +1,6 @@
 "use client";
 
-import { FilePenLine, PackageOpen, PackagePlus, Settings2, TriangleAlert } from "lucide-react";
+import { FilePenLine, FolderOpen, PackageOpen, PackagePlus, Settings2, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -83,6 +83,11 @@ export function MisProductosTab({
               <PackagePlus /> Publicar producto propio
             </Link>
           </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/catalogo/categorias">
+              <FolderOpen /> Categorías
+            </Link>
+          </Button>
           <AjustesPreciosDialog
             // Los ajustes cambian qué productos tienen el margen en riesgo: se vuelve a pedir la lista.
             onGuardado={recargar}
@@ -149,6 +154,7 @@ export function MisProductosTab({
                       </Link>
                       <StatusBadge label={estado.label} variant={estado.variant} className="h-5 px-2 text-[0.7rem]" />
                       {propio && <StatusBadge label="Propio" variant="info" className="h-5 px-2 text-[0.7rem]" />}
+                      {p.webPublicado && <StatusBadge label="En la web" variant="neutral" className="h-5 px-2 text-[0.7rem]" />}
                       {p.margenEnRiesgo && <StatusBadge label="Margen en riesgo" variant="warning" className="h-5 px-2 text-[0.7rem]" />}
                     </div>
                     <p className="text-xs text-muted-foreground">

@@ -34,7 +34,13 @@ class TestRepositorio:
     def test_crear_y_listar_con_conteo_de_productos(self):
         categoria = Repo.crear(PREFIJO + "Calzado")
         asignadas = [c for c in Repo.listar() if c["id"] == categoria["id"]]
-        assert asignadas == [{"id": categoria["id"], "nombre": PREFIJO + "Calzado", "activo": True, "productos": 0}]
+        assert asignadas == [
+            {
+                "id": categoria["id"], "nombre": PREFIJO + "Calzado", "activo": True, "productos": 0,
+                # Fase F1 (migración 043): dirección web armada desde el nombre, visible en la web y sin orden.
+                "slug": "test-cat-calzado", "web_visible": True, "orden": None,
+            }
+        ]
 
     def test_el_nombre_no_se_repite_ni_con_otras_mayusculas_o_espacios(self):
         Repo.crear(PREFIJO + "Calzado")
@@ -87,3 +93,46 @@ class TestHTTP:
         assert c.post("/categorias-producto", json={"nombre": "   "}, headers=AUTH_HEADER).status_code == 422
         mock_login_ok()
         assert c.patch("/categorias-producto/999999999", json={"nombre": "x"}, headers=AUTH_HEADER).status_code == 404
+
+
+class TestTiendaWeb:
+    """Fase F1 (migración 043): la dirección web, si se ve en el menú de la web y su orden."""
+
+    def test_la_direccion_se_arma_sola_y_no_se_repite(self):
+        uno = Repo.crear(PREFIJO + "Tecnología")
+        assert uno["slug"] == "test-cat-tecnologia"
+        # Otro nombre que da la misma dirección (sin tilde): lleva número.
+        dos = Repo.crear(PREFIJO + "Tecnologia!")
+        assert dos["slug"] == "test-cat-tecnologia-2"
+
+    def test_renombrar_no_cambia_la_direccion(self):
+        categoria = Repo.crear(PREFIJO + "Hogar")
+        renombrada = Repo.actualizar(categoria["id"], PREFIJO + "Casa", None)
+        assert renombrada["slug"] == "test-cat-hogar"
+
+    def test_cambiar_direccion_visible_y_orden(self):
+        categoria = Repo.crear(PREFIJO + "Hogar")
+        cambiada = Repo.actualizar(categoria["id"], None, None, slug="test-cat-casa", web_visible=False, orden=3)
+        assert (cambiada["slug"], cambiada["web_visible"], cambiada["orden"]) == ("test-cat-casa", False, 3)
+        # Sin enviar el orden queda igual; con None se quita.
+        assert Repo.actualizar(categoria["id"], None, True)["orden"] == 3
+        assert Repo.actualizar(categoria["id"], None, None, orden=None)["orden"] is None
+
+    def test_direccion_repetida(self):
+        Repo.crear(PREFIJO + "Uno")
+        dos = Repo.crear(PREFIJO + "Dos")
+        with pytest.raises(CategoriaYaExisteError, match="dirección web"):
+            Repo.actualizar(dos["id"], None, None, slug="test-cat-uno")
+
+    @responses.activate
+    def test_http(self):
+        mock_login_ok()
+        c = _client()
+        id_ = c.post("/categorias-producto", json={"nombre": PREFIJO + "Cocina"}, headers=AUTH_HEADER).get_json()["id"]
+        mock_login_ok()
+        editada = c.patch(
+            f"/categorias-producto/{id_}", json={"slug": "Test-Cat-Cocina", "webVisible": False, "orden": 1}, headers=AUTH_HEADER
+        ).get_json()
+        assert (editada["slug"], editada["webVisible"], editada["orden"]) == ("test-cat-cocina", False, 1)
+        mock_login_ok()
+        assert c.patch(f"/categorias-producto/{id_}", json={"slug": "con espacio"}, headers=AUTH_HEADER).status_code == 422

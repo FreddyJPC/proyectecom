@@ -31,6 +31,7 @@ const rutas = [
   ["metricas", "/metricas", true],
   ["parametros", "/parametros", true],
   ["instrucciones", "/parametros/instrucciones", true],
+  ["negocio", "/parametros/negocio", true],
 ];
 const vistas = [["desktop", { width: 1440, height: 900 }], ["movil", { width: 390, height: 844 }]];
 const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });

@@ -76,7 +76,7 @@ _SELECT_LISTA = """
            v.id as venta_id, v.total as venta_total, v.estado as venta_estado,
            v.cobrada_en as venta_cobrada_en, v.cobrada_por as venta_cobrada_por, v.nota_cobro as venta_nota_cobro,
            v.cancelada_en as venta_cancelada_en, v.cancelada_por as venta_cancelada_por,
-           v.motivo_cancelacion as venta_motivo_cancelacion,
+           v.motivo_cancelacion as venta_motivo_cancelacion, v.codigo_seguimiento as venta_codigo_seguimiento,
            pr.nombre as proveedor_nombre, pr.cierre as proveedor_cierre
       from solicitudes_gestion s
       join conversaciones c on c.id = s.conversacion_id

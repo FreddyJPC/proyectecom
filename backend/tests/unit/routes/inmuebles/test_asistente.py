@@ -143,7 +143,7 @@ def _armar(respuestas, *inmuebles, material=(), historial=None):
 def test_presentacion_sin_nombre_y_con_nombre():
     assert "No te presentas con un nombre" in presentacion("Sin nombre", "el propietario")
     assert "Eres Sofía" in presentacion("Sofía", "el propietario")
-    # Asistente de la casa (entrada 0.0.190): habla como Javier, el hijo del dueño.
+    # Asistente de la casa (entrada 0.0.205): habla como Javier, el hijo del dueño.
     texto = presentacion("Javier Paguay", "mi papá", "el hijo del dueño")
     assert "Eres Javier Paguay, el hijo del dueño" in texto and "primera persona" in texto
     assert "Eres Javier Paguay y" not in presentacion("Javier Paguay", "mi papá", "Ninguna")
@@ -254,7 +254,7 @@ def test_nada_sin_responder_no_hace_nada():
     assert llm.systems == []
 
 
-# -- Asistente de la casa (migración 049, entrada 0.0.190) ------------------------------------------------------------------
+# -- Asistente de la casa (migración 049, entrada 0.0.205) ------------------------------------------------------------------
 
 CASA_SAUCES = {
     **CASA, "mostrar_precio": True, "precio": Decimal("98000.00"), "precio_negociable": True,

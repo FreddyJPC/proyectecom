@@ -20,6 +20,7 @@ from typing import Optional
 
 from src.catalogs.ecuador_locations import EcuadorLocationsCatalog, get_catalog
 from src.integrations.rocketfy import RECAUDO_MINIMO_CONTRAENTREGA, RocketfyBusinessError, RocketfyClient
+from src.integrations.tienda_web import enlace_de_seguimiento
 
 from .dto import (
     CrearPedidoInputDTO,
@@ -292,6 +293,7 @@ class PedidoService:
         detalle.aviso_agencia_en = _iso(aviso.get("aviso_agencia_en"))
         detalle.aviso_agencia_detalle = aviso.get("aviso_agencia_detalle")
         detalle.venta_entregada_en = _iso(aviso.get("entregada_en"))
+        detalle.enlace_seguimiento = enlace_de_seguimiento(aviso.get("codigo_seguimiento"))
         if aviso.get("lead_id"):
             detalle.pedidos_de_la_venta = [
                 {

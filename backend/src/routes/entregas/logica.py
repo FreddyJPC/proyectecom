@@ -129,9 +129,15 @@ def donde_aplica(opcion: Dict[str, Any]) -> str:
     return "el resto del país"
 
 
-def texto_para_la_ficha(envio_incluido: bool, opciones: List[Dict[str, Any]], transportadora: Optional[str] = None) -> str:
+def texto_para_la_ficha(
+    envio_incluido: bool,
+    opciones: List[Dict[str, Any]],
+    transportadora: Optional[str] = None,
+    nombre_negocio: str = "nuestra tienda",
+) -> str:
     """Lo que Victoria sabe del envío de un producto (va en su ficha). `transportadora` es la que despacha los envíos
-    («Servientrega»): solo se nombra en un ENVÍO; en un retiro el cliente va a buscarlo y no hay transportadora."""
+    («Servientrega»): solo se nombra en un ENVÍO; en un retiro el cliente va a buscarlo y no hay transportadora.
+    `nombre_negocio`: el de Parámetros → Tu negocio y tu equipo (fase F4; antes decía «AzoShop» fijo)."""
     activas = [o for o in opciones if o.get("activo", True)]
     if envio_incluido:
         # Las opciones solo existen cuando el envío se cobra aparte: con el envío incluido no hay nada que elegir.
@@ -142,13 +148,13 @@ def texto_para_la_ficha(envio_incluido: bool, opciones: List[Dict[str, Any]], tr
         return (
             "Envío: GRATIS para el cliente. Lo único que paga es el precio del producto; no se le cobra nada aparte por el envío. "
             "Cuando hable del envío (cuánto cuesta, si cobran por su ciudad, etc.) dile siempre que el envío es gratis, sin costo adicional. "
-            "Si pregunta por qué es gratis, respóndele algo como: «En AzoShop el envío de este producto no tiene costo para usted; "
+            f"Si pregunta por qué es gratis, respóndele algo como: «En {nombre_negocio} el envío de este producto no tiene costo para usted; "
             "paga solo el precio del producto». No lo presentes como una promoción, ni como algo temporal o limitado, ni lo uses para "
             "apurarlo; no inventes razones. "
             "Si pregunta cómo se arma el precio o si el envío va dentro del precio, no lo confirmes ni lo niegues: respóndele que él paga "
             "solo el precio del producto y que el envío no se le cobra aparte; no des más explicaciones. "
             # Con solo la instrucción positiva, la IA real seguía diciendo «el envío va incluido en el precio» (entrada 0.0.155).
-            "Cómo se arma el precio es información interna de AzoShop: nunca digas que el envío está «incluido», «metido» o «dentro» "
+            f"Cómo se arma el precio es información interna de {nombre_negocio}: nunca digas que el envío está «incluido», «metido» o «dentro» "
             "del precio, ni que el precio «ya incluye» el envío; di simplemente que el envío es gratis. "
             "No sabes lo que cuesta enviar: no hables de costos de flete."
             f"{por}"

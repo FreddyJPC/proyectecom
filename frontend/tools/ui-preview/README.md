@@ -41,6 +41,7 @@ Si Playwright no encuentra el navegador, indica uno con `CHROMIUM_PATH=/ruta/a/c
 Notas:
 - El login del servidor falso acepta cualquier correo y contraseña.
 - Si cambias la forma de un endpoint del backend, actualiza también `server.mjs`.
+- Negocio y equipo (F4, migración 045): `GET /sesion`, `GET/PUT /empresa`, `GET /equipo` y `PUT/DELETE /equipo/<id>` (con el 409 de «el negocio no puede quedarse sin dueño»). `ROL=asesor`, `ROL=lectura` o `ROL=sin-acceso` al arrancar `server.mjs` simula esa cuenta (por defecto, dueño): el aviso de solo lectura, la pantalla «Tu cuenta aún no tiene acceso» y los 403 del servidor.
 - Productos propios (ADR-012): el servidor falso trae `PROP-0001` (zapatos, activo, 3 opciones de entrega, 2 fotos) y `PROP-0002`
   (camiseta, borrador, sin control de stock), categorías, «Por gestionar» (`/gestion`) y imita Supabase Storage
   (`/storage/v1/object/...`): las fotos «subidas» se sirven como imágenes de relleno. «Por gestionar» trae ventas por cobrar, cobradas y canceladas, y `/ventas/<id>/cobrar|deshacer-cobro|cancelar` cambian su estado en memoria (reinicia el servidor para volver a los datos originales).

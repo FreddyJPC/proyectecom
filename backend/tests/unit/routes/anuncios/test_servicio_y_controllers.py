@@ -13,21 +13,31 @@ from src.routes.anuncios.exceptions import (
     AnuncioYaVinculadoError,
     ProductoNoExisteError,
 )
-from src.routes.anuncios.servicio import TEXTO_DIRECTO, AnuncioServicio, desde_de_periodo, validar_id_anuncio
+from src.routes.anuncios.servicio import (
+    TEXTO_DIRECTO,
+    TEXTO_TIENDA_WEB,
+    AnuncioServicio,
+    desde_de_periodo,
+    validar_id_anuncio,
+)
 from tests.conftest import AUTH_HEADER, mock_login_ok
 
 AHORA = datetime(2026, 11, 9, 12, 0, tzinfo=timezone.utc)
 
 
 class RepoFalso:
-    def __init__(self, llegadas=None, vinculo=None):
+    def __init__(self, llegadas=None, vinculo=None, web=None):
         self.llegadas = llegadas or []
         self.vinculo = vinculo
+        self.web = web
         self.vinculados = []
         self.desvinculados = []
 
     def llegadas_de(self, conversacion_id):
         return self.llegadas
+
+    def llegada_desde_la_web(self, conversacion_id):
+        return self.web
 
     def vinculo_de(self, id_anuncio):
         return self.vinculo
@@ -64,6 +74,18 @@ class TestIdYPeriodo:
 class TestDescribirOrigen:
     def test_sin_llegadas_es_directo(self):
         assert _servicio(RepoFalso()).describir_origen(1) == TEXTO_DIRECTO
+
+    def test_desde_la_tienda_web_dice_que_producto_vio(self):
+        assert _servicio(RepoFalso(web={"producto_nombre": "Set 3 en 1"})).describir_origen(1) == (
+            "Escribió desde la tienda web (azoshopec.com) · vio «Set 3 en 1»"
+        )
+        assert _servicio(RepoFalso(web={"producto_nombre": None})).describir_origen(1) == TEXTO_TIENDA_WEB
+
+    def test_si_no_se_puede_leer_lo_de_la_web_queda_directo(self):
+        repo = MagicMock()
+        repo.llegadas_de.return_value = []
+        repo.llegada_desde_la_web.side_effect = RuntimeError("sin base")
+        assert _servicio(repo).describir_origen(1) == TEXTO_DIRECTO
 
     def test_con_anuncio_muestra_titulo_e_id(self):
         repo = RepoFalso(llegadas=[{"titulo": "Audífonos Pro", "id_anuncio": "123", "creado_en": AHORA}])
@@ -118,9 +140,11 @@ class TestResumen:
         repo = MagicMock()
         repo.resumen_por_origen.return_value = {
             "base": None, "ventas_anuncio": {"ventas": 0, "ingresos": 0, "ganancia": 0}, "ventas_directo": {"ventas": 0, "ingresos": 0, "ganancia": 0},
+            "ventas_tienda_web": {"ventas": 0, "ingresos": 0, "ganancia": 0},
         }
         resumen = _servicio(repo).resumen(30)
         assert resumen["anuncio"]["conversaciones"] == 0 and resumen["anuncios_sin_vincular"] == 0
+        assert resumen["tienda_web"] == {"conversaciones": 0, "ventas": 0, "ingresos": 0, "ganancia": 0}
         repo.resumen_por_origen.assert_called_once()
         assert repo.resumen_por_origen.call_args.args[0] is not None  # 30 días -> hay fecha de inicio
 
@@ -190,6 +214,7 @@ class TestHttp:
         servicio.resumen.return_value = {
             "anuncio": {"conversaciones": 3, "ventas": 1, "ingresos": Decimal("60"), "ganancia": Decimal("24")},
             "directo": {"conversaciones": 5, "ventas": 0, "ingresos": 0, "ganancia": 0},
+            "tienda_web": {"conversaciones": 2, "ventas": 1, "ingresos": Decimal("45"), "ganancia": Decimal("25.5")},
             "llegadas": 4, "anuncios_activos": 2, "anuncios_sin_vincular": 1,
         }
         with _con_servicio(servicio):
@@ -199,6 +224,7 @@ class TestHttp:
         assert r.status_code == 200
         assert cuerpo["anuncio"] == {"conversaciones": 3, "ventas": 1, "ingresos": "60.00", "ganancia": "24.00"}
         assert cuerpo["directo"]["ingresos"] == "0.00"
+        assert cuerpo["tiendaWeb"] == {"conversaciones": 2, "ventas": 1, "ingresos": "45.00", "ganancia": "25.50"}
         assert (cuerpo["llegadas"], cuerpo["anunciosActivos"], cuerpo["anunciosSinVincular"]) == (4, 2, 1)
 
     @responses.activate

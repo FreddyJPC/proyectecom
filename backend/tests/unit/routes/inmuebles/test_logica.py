@@ -144,7 +144,7 @@ def test_visitas_para_el_asistente():
     assert visitas_para_el_asistente([]) == "(todavía no ha pedido ninguna visita)"
 
 
-# -- Asistente de la casa (migración 049, entrada 0.0.190) ------------------------------------------------------------------
+# -- Asistente de la casa (migración 049, entrada 0.0.205) ------------------------------------------------------------------
 
 def test_horario_que_cruza_la_medianoche():
     from src.routes.inmuebles.logica import en_horario

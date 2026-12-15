@@ -139,6 +139,7 @@ export const ACCIONES_HISTORIAL: Record<string, string> = {
   redactado_ia: "Borrador redactado con IA",
   simulacion_completa: "Compra de prueba completada con Victoria",
   agotado: "Se pausó solo: sin stock en Rocketfy",
+  web: "Tienda web actualizada",
 };
 
 /** De dónde sale un texto redactado con IA. «Sugerido por IA» es la señal de
@@ -188,6 +189,10 @@ export const CAMPOS_HISTORIAL: Record<string, string> = {
   stock_ultimo: "Stock",
   entregas: "Opciones de entrega",
   fotos: "Fotos",
+  web_publicado: "Mostrar en la tienda web",
+  web_slug: "Dirección en la web",
+  web_destacado: "Destacado en la web",
+  web_orden: "Orden en la web",
 };
 
 export function estadoConversacionInfo(estado: string): EstadoInfo {
