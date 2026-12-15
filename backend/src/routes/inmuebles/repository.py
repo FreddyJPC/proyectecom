@@ -18,21 +18,24 @@ CAMPOS_FICHA = (
     "direccion", "referencia_llegada", "latitud", "longitud", "terreno_m2", "construccion_m2", "frente_m", "fondo_m", "pisos",
     "habitaciones", "banos", "parqueaderos", "uso", "descripcion", "caracteristicas", "servicios", "documentacion",
     "preguntas_frecuentes", "temas_no_responder", "horarios_visita", "encargado_visitas", "notas_internas",
+    # Migración 043 (asistente de la casa): la bienvenida fija, el enlace de Maps y los dos teléfonos (datos personales: solo aquí).
+    "mensaje_bienvenida", "enlace_mapa", "contacto_ofertas", "telefono_llamadas",
 )
 _COLUMNAS_INMUEBLE = "id, " + ", ".join(CAMPOS_FICHA) + ", creado_en, actualizado_en"
 _COLUMNAS_MATERIAL = "id, inmueble_id, url, storage_path, orden, creado_en, creado_por"
 _COLUMNAS_VISITA = (
     "v.id, v.inmueble_id, v.conversacion_id, v.contacto_id, v.nombre_cliente, v.telefono, v.estado, v.preferencia_cliente, "
     "v.personas, v.fecha_hora, v.encargado, v.notas, v.motivo_cancelacion, v.creada_por, v.creado_en, v.actualizado_en, "
-    "v.confirmada_en, v.avisado_cliente_en, i.titulo as inmueble_titulo, i.codigo as inmueble_codigo"
+    "v.confirmada_en, v.avisado_cliente_en, v.llego_en, i.titulo as inmueble_titulo, i.codigo as inmueble_codigo"
 )
 _SELECT_VISITA = f"select {_COLUMNAS_VISITA} from visitas v join inmuebles i on i.id = v.inmueble_id"
 # Lo que se puede cambiar de una visita (lista blanca del `update`).
 CAMPOS_VISITA = (
     "nombre_cliente", "telefono", "estado", "preferencia_cliente", "personas", "fecha_hora", "encargado", "notas",
-    "motivo_cancelacion", "confirmada_en", "avisado_cliente_en",
+    "motivo_cancelacion", "confirmada_en", "avisado_cliente_en", "llego_en",
 )
-ESTADOS_ABIERTOS = ("solicitada", "confirmada")
+# Migración 043: «por_definir» (el cliente quedó en confirmar día y hora) también es una visita abierta.
+ESTADOS_ABIERTOS = ("por_definir", "solicitada", "confirmada")
 
 
 class CodigoDeInmuebleRepetidoError(Exception):
@@ -335,6 +338,7 @@ class VisitaRepository:
                     """
                     select
                         count(*) filter (where estado = 'solicitada') as por_confirmar,
+                        count(*) filter (where estado = 'por_definir') as esperando_cliente,
                         count(*) filter (where estado = 'confirmada' and fecha_hora >= now()) as proximas,
                         count(*) filter (where estado = 'confirmada' and fecha_hora >= date_trunc('day', now() at time zone 'America/Guayaquil') at time zone 'America/Guayaquil'
                                          and fecha_hora < (date_trunc('day', now() at time zone 'America/Guayaquil') + interval '1 day') at time zone 'America/Guayaquil') as hoy
@@ -342,7 +346,7 @@ class VisitaRepository:
                     """
                 )
                 fila = cur.fetchone()
-                return {"por_confirmar": fila[0], "proximas": fila[1], "hoy": fila[2]}
+                return {"por_confirmar": fila[0], "esperando_cliente": fila[1], "proximas": fila[2], "hoy": fila[3]}
 
 
 class NumeroWhatsappRepository:
@@ -391,3 +395,46 @@ class NumeroWhatsappRepository:
             with conn.cursor() as cur:
                 cur.execute("delete from numeros_whatsapp where phone_number_id = %s", (phone_number_id,))
                 return cur.rowcount > 0
+
+
+class InteresadoRepository:
+    """Quién mostró un interés que conviene recordar (migración 043): pidió el contacto para ofertar, quería financiamiento
+    (para avisarle si un día se acepta BIESS o crédito), es corredor o pidió llamar. Una fila por conversación y tipo."""
+
+    _COLUMNAS = (
+        "it.id, it.inmueble_id, it.conversacion_id, it.contacto_id, it.tipo, it.detalle, it.creado_en, it.actualizado_en, "
+        "coalesce(ct.nombre, c.nombre_perfil) as nombre_cliente, ct.telefono as telefono"
+    )
+    _FROM = (
+        "from inmuebles_interesados it left join conversaciones c on c.id = it.conversacion_id "
+        "left join contactos ct on ct.id = coalesce(it.contacto_id, c.contacto_id)"
+    )
+
+    @staticmethod
+    def registrar(inmueble_id: int, conversacion_id: Optional[int], contacto_id: Optional[int], tipo: str,
+                  detalle: Optional[str]) -> None:
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    insert into inmuebles_interesados (inmueble_id, conversacion_id, contacto_id, tipo, detalle)
+                    values (%s, %s, %s, %s, %s)
+                    on conflict (conversacion_id, inmueble_id, tipo) where conversacion_id is not null
+                    do update set detalle = coalesce(excluded.detalle, inmuebles_interesados.detalle), actualizado_en = now()
+                    """,
+                    (inmueble_id, conversacion_id, contacto_id, tipo, detalle),
+                )
+
+    @staticmethod
+    def listar(inmueble_id: int, tipo: Optional[str] = None) -> List[Dict[str, Any]]:
+        condicion, params = "where it.inmueble_id = %s", [inmueble_id]
+        if tipo:
+            condicion += " and it.tipo = %s"
+            params.append(tipo)
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    f"select {InteresadoRepository._COLUMNAS} {InteresadoRepository._FROM} {condicion} order by it.creado_en desc",
+                    params,
+                )
+                return _filas(cur)

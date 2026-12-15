@@ -59,6 +59,7 @@ import logging
 import queue
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional
 
 from src.config.parametros import parametros
@@ -237,10 +238,43 @@ class BotWorker:
         if pendientes:
             logger.info("Tareas recuperadas de cola_mensajes tras reinicio: %d", len(pendientes))
 
+    def _segundos_hasta_el_horario(self, tarea: TareaRespuestaDTO) -> float:
+        """Asistente de inmuebles (migración 043): fuera de su horario de atención (6:00 a 1:00 de fábrica), cuántos segundos
+        faltan para la hora de inicio. 0 = se responde ya. Victoria no tiene horario."""
+        if tarea.modo != "ia":
+            return 0.0
+        conversacion = self._conversacion(tarea.conversacion_id) or {}
+        if conversacion.get("asistente") != "inmuebles":
+            return 0.0
+        from src.routes.inmuebles.logica import ZONA_ECUADOR, en_horario, proximo_inicio  # perezoso: evita ciclos al arrancar
+
+        inicio, fin = int(parametros.valor("inmuebles.hora_inicio")), int(parametros.valor("inmuebles.hora_fin"))
+        ahora = datetime.now(ZONA_ECUADOR)
+        if en_horario(ahora.hour, inicio, fin):
+            return 0.0
+        return max((proximo_inicio(ahora, inicio) - ahora).total_seconds(), 1.0)
+
+    def _aplazar_si_fuera_de_horario(self, tarea: TareaRespuestaDTO) -> bool:
+        try:
+            segundos = self._segundos_hasta_el_horario(tarea)
+        except Exception:
+            logger.exception("No se pudo revisar el horario de atención (se responde ya)", extra={"conversacion_id": tarea.conversacion_id})
+            return False
+        if segundos <= 0:
+            return False
+        self._cola_repository.aplazar(tarea.cola_mensajes_id, datetime.now(timezone.utc) + timedelta(seconds=segundos))
+        temporizador = threading.Timer(segundos, self._poner_en_cola, args=(tarea,))
+        temporizador.daemon = True
+        temporizador.start()
+        logger.info("Fuera de horario: la respuesta sale en %.0f s", segundos, extra={"conversacion_id": tarea.conversacion_id})
+        return True
+
     def _loop(self) -> None:
         while True:
             tarea = self._cola.get()
             try:
+                if self._aplazar_si_fuera_de_horario(tarea):
+                    continue
                 self._cola_repository.marcar_procesando(tarea.cola_mensajes_id)
                 self._procesar(tarea)
                 self._cola_repository.marcar_completado(tarea.cola_mensajes_id)

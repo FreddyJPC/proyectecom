@@ -342,7 +342,7 @@ class VisitasServicio:
         cambios: Dict[str, Any] = {"estado": estado}
         if estado == "cancelada":
             cambios["motivo_cancelacion"] = (motivo or "").strip() or None
-        if estado == "solicitada":
+        if estado in ("solicitada", "por_definir"):
             cambios.update({"fecha_hora": None, "confirmada_en": None, "avisado_cliente_en": None})
         return self._con_ventana(self._visitas.actualizar(visita_id, cambios))
 

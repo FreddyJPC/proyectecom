@@ -127,6 +127,34 @@ class TestWorker:
         inmuebles.procesar_turno.assert_not_called()
         principal.enviar_texto.assert_called_once_with("593990001101", "Hola, soy Victoria.")
 
+    def test_fuera_de_horario_la_casa_espera_y_victoria_no(self, monkeypatch):
+        """Asistente de la casa (entrada 0.0.190): de 1:00 a 6:00 no responde; la tarea queda pendiente hasta las 6:00."""
+        from datetime import datetime
+
+        from src.routes.whatsapp import worker as modulo
+
+        from src.routes.inmuebles.logica import ZONA_ECUADOR
+
+        madrugada = datetime(2026, 12, 15, 3, 0, tzinfo=ZONA_ECUADOR)
+
+        class Reloj(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return madrugada if tz is not None else madrugada.replace(tzinfo=None)
+
+        monkeypatch.setattr(modulo, "datetime", Reloj)
+        principal, casa, victoria, inmuebles = MagicMock(), MagicMock(), MagicMock(), MagicMock()
+        worker = self._worker({"id": 5, "asistente": "inmuebles", "numero_negocio": NUMERO_CASA}, principal, casa, victoria, inmuebles)
+        temporizadores = []
+        monkeypatch.setattr(modulo.threading, "Timer", lambda s, f, args: temporizadores.append((s, f, args)) or MagicMock())
+        assert worker._segundos_hasta_el_horario(self._tarea()) == 3 * 3600
+        assert worker._aplazar_si_fuera_de_horario(self._tarea()) is True
+        worker._cola_repository.aplazar.assert_called_once()
+        assert temporizadores[0][0] == 3 * 3600
+        inmuebles.procesar_turno.assert_not_called()
+        worker_victoria = self._worker({"id": 5, "asistente": "ventas"}, principal, casa, victoria, inmuebles)
+        assert worker_victoria._aplazar_si_fuera_de_horario(self._tarea()) is False
+
     def test_si_no_se_puede_leer_la_conversacion_responde_victoria_por_el_principal(self):
         principal, casa, victoria, inmuebles = MagicMock(), MagicMock(), MagicMock(), MagicMock()
         victoria.procesar_turno.return_value = "Hola"

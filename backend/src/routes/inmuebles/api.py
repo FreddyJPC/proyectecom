@@ -12,8 +12,8 @@ from datetime import datetime, timedelta
 from flask import Blueprint, g, jsonify, request
 from marshmallow import ValidationError
 
-from .logica import ZONA_ECUADOR
-from .repository import CodigoDeInmuebleRepetidoError, MaterialYaRegistradoError
+from .logica import TIPOS_INTERES, ZONA_ECUADOR
+from .repository import CodigoDeInmuebleRepetidoError, InteresadoRepository, MaterialYaRegistradoError
 from .schemas import (
     AnuncioInput,
     AsistenteConversacionInput,
@@ -22,6 +22,7 @@ from .schemas import (
     InmuebleDetalleSchema,
     InmuebleInput,
     InmuebleResumenSchema,
+    InteresadoSchema,
     MaterialInput,
     NumeroInput,
     NumeroSchema,
@@ -52,6 +53,7 @@ _visita = VisitaSchema()
 _visitas = VisitaSchema(many=True)
 _numero = NumeroSchema()
 _numeros = NumeroSchema(many=True)
+_interesados = InteresadoSchema(many=True)
 
 
 def _inmuebles() -> InmueblesServicio:
@@ -123,6 +125,19 @@ def editar_inmueble(inmueble_id: int):
         return jsonify(_detalle.dump(_inmuebles().actualizar(inmueble_id, _cargar(InmuebleInput, partial=True)))), 200
     except _ERRORES as exc:
         return _error(exc)
+
+
+@inmuebles_bp.get("/<int:inmueble_id>/interesados")
+def listar_interesados(inmueble_id: int):
+    """Quién pidió el contacto para ofertar, quería financiamiento, es corredor o pidió llamar (migración 043)."""
+    tipo = request.args.get("tipo") or None
+    if tipo is not None and tipo not in TIPOS_INTERES:
+        return jsonify(error="Tipo de interés no válido.", campos={"tipo": [f"Uno de: {', '.join(TIPOS_INTERES)}."]}), 400
+    try:
+        _inmuebles().detalle(inmueble_id)  # 404 si no existe
+    except _ERRORES as exc:
+        return _error(exc)
+    return jsonify(_interesados.dump(InteresadoRepository.listar(inmueble_id, tipo))), 200
 
 
 @inmuebles_bp.put("/<int:inmueble_id>/estado")
@@ -218,7 +233,7 @@ def listar_visitas():
 @visitas_bp.get("/resumen")
 def resumen_visitas():
     r = _agenda().resumen()
-    return jsonify(porConfirmar=r["por_confirmar"], proximas=r["proximas"], hoy=r["hoy"]), 200
+    return jsonify(porConfirmar=r["por_confirmar"], esperandoCliente=r["esperando_cliente"], proximas=r["proximas"], hoy=r["hoy"]), 200
 
 
 @visitas_bp.post("")

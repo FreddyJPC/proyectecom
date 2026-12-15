@@ -30,6 +30,7 @@ def borrar_conversaciones_de_prueba(*ids_externos: str, canal: str = "whatsapp")
                 )
                 cur.execute("delete from seguimientos where conversacion_id = any(%s)", (conversaciones,))
                 cur.execute("delete from visitas where conversacion_id = any(%s) or contacto_id = any(%s)", (conversaciones, contactos))
+                cur.execute("delete from inmuebles_interesados where conversacion_id = any(%s) or contacto_id = any(%s)", (conversaciones, contactos))
                 cur.execute("delete from solicitudes_gestion where conversacion_id = any(%s)", (conversaciones,))
                 cur.execute(
                     "delete from ventas where conversacion_id = any(%s) or contacto_id = any(%s)", (conversaciones, contactos)
@@ -78,6 +79,7 @@ def borrar_inmuebles_de_prueba(*codigos: str) -> None:
             if not ids:
                 return
             cur.execute("delete from visitas where inmueble_id = any(%s)", (ids,))
+            cur.execute("delete from inmuebles_interesados where inmueble_id = any(%s)", (ids,))
             cur.execute("update conversaciones set inmueble_id = null where inmueble_id = any(%s)", (ids,))
             cur.execute("delete from inmuebles where id = any(%s)", (ids,))
 

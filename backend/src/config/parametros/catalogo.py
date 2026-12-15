@@ -507,10 +507,11 @@ CATALOGO: Tuple[Parametro, ...] = (
     Parametro(
         clave="inmuebles.nombre_asistente",
         grupo="inmuebles",
-        nombre="Nombre del asistente de inmuebles",
+        nombre="En nombre de quién escribe el asistente de inmuebles",
         para_que_sirve=(
-            "Cómo se presenta el asistente de propiedades. Escribe «Sin nombre» para que no use ninguno (no es Victoria y nunca "
-            "se presenta como asesor ni vendedor)."
+            "El asistente escribe en primera persona, como esta persona (p. ej. «Javier Paguay»). Escribe «Sin nombre» para que no "
+            "use ninguno. Nunca se presenta como asesor ni vendedor, y si el cliente pregunta o insinúa que es un sistema, no "
+            "responde: te pasa la conversación."
         ),
         tipo=TIPO_TEXTO,
         defecto="Sin nombre",
@@ -518,12 +519,23 @@ CATALOGO: Tuple[Parametro, ...] = (
         aplica=APLICA_SIGUIENTE_MENSAJE,
     ),
     Parametro(
+        clave="inmuebles.relacion_con_el_dueno",
+        grupo="inmuebles",
+        nombre="Quién es esa persona",
+        para_que_sirve=(
+            "Lo que dice si el cliente pregunta con quién habla (p. ej. «el hijo del dueño»). «Ninguna»: solo dice su nombre."
+        ),
+        tipo=TIPO_TEXTO,
+        defecto="Ninguna",
+        largo_maximo=80,
+        aplica=APLICA_SIGUIENTE_MENSAJE,
+    ),
+    Parametro(
         clave="inmuebles.como_llamar_al_dueno",
         grupo="inmuebles",
         nombre="Cómo nombra al dueño",
         para_que_sirve=(
-            "Cómo se refiere el asistente a quien confirma las visitas y atiende lo que él no puede (p. ej. «el propietario», "
-            "«Freddy», «el equipo de ventas»)."
+            "Cómo se refiere el asistente al dueño de las propiedades (p. ej. «el propietario», «mi papá»)."
         ),
         tipo=TIPO_TEXTO,
         defecto="el propietario",
@@ -531,13 +543,33 @@ CATALOGO: Tuple[Parametro, ...] = (
         aplica=APLICA_SIGUIENTE_MENSAJE,
     ),
     Parametro(
-        clave="inmuebles.texto_paso_al_dueno",
+        clave="inmuebles.hora_inicio",
         grupo="inmuebles",
-        nombre="Mensaje cuando el asistente se traba",
-        para_que_sirve="Lo que recibe el cliente si el asistente de inmuebles no logra responder y la conversación pasa a ti.",
-        tipo=TIPO_TEXTO,
-        defecto="Gracias por su paciencia. El propietario le escribe en breve por este mismo chat.",
-        largo_maximo=300,
+        nombre="Desde qué hora responde",
+        para_que_sirve=(
+            "Hora de Ecuador desde la que el asistente de inmuebles contesta. Lo que llega fuera del horario se responde a esta "
+            "hora (una respuesta inmediata de madrugada se ve rara). Si es igual a «Hasta qué hora», responde siempre."
+        ),
+        tipo=TIPO_ENTERO,
+        # Decisión de Javier (2026-12-15): de 6:00 a 1:00.
+        defecto=6,
+        minimo=0,
+        maximo=23,
+        unidad="hora",
+        aplica=APLICA_SIGUIENTE_MENSAJE,
+    ),
+    Parametro(
+        clave="inmuebles.hora_fin",
+        grupo="inmuebles",
+        nombre="Hasta qué hora responde",
+        para_que_sirve=(
+            "Hora de Ecuador hasta la que contesta (sin incluirla). Puede pasar la medianoche: 6 y 1 = de 6:00 a 0:59."
+        ),
+        tipo=TIPO_ENTERO,
+        defecto=1,
+        minimo=0,
+        maximo=23,
+        unidad="hora",
         aplica=APLICA_SIGUIENTE_MENSAJE,
     ),
     Parametro(
@@ -546,7 +578,8 @@ CATALOGO: Tuple[Parametro, ...] = (
         nombre="Mensaje de visita confirmada",
         para_que_sirve=(
             "Lo que recibe el cliente cuando confirmas su visita en la Agenda y tocas «Avisar al cliente». Puedes usar {nombre}, "
-            "{inmueble}, {fecha}, {hora} y {referencia}: el sistema los reemplaza (la fecha y la hora, en hora de Ecuador)."
+            "{inmueble}, {fecha}, {hora}, {referencia} y {enlace} (el enlace de Google Maps de la ficha): el sistema los reemplaza "
+            "(la fecha y la hora, en hora de Ecuador)."
         ),
         tipo=TIPO_TEXTO,
         defecto=(

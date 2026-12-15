@@ -49,6 +49,12 @@ class InmuebleInput(Schema):
     horarios_visita = _texto(500, data_key="horariosVisita")
     encargado_visitas = _texto(120, data_key="encargadoVisitas")
     notas_internas = _texto(2000, data_key="notasInternas")
+    # Migración 043 (asistente de la casa).
+    mensaje_bienvenida = _texto(1500, data_key="mensajeBienvenida")
+    enlace_mapa = fields.Str(allow_none=True, data_key="enlaceMapa", validate=[
+        validate.Length(max=300), validate.Regexp(r"^(https://\S+)?$", error="Pega el enlace completo de Google Maps (https://…).")])
+    contacto_ofertas = _texto(300, data_key="contactoOfertas")
+    telefono_llamadas = _texto(30, data_key="telefonoLlamadas")
 
 
 class EstadoInput(Schema):
@@ -139,6 +145,10 @@ class InmuebleDetalleSchema(_InmuebleBase):
     horarios_visita = fields.Str(allow_none=True, data_key="horariosVisita")
     encargado_visitas = fields.Str(allow_none=True, data_key="encargadoVisitas")
     notas_internas = fields.Str(allow_none=True, data_key="notasInternas")
+    mensaje_bienvenida = fields.Str(allow_none=True, data_key="mensajeBienvenida")
+    enlace_mapa = fields.Str(allow_none=True, data_key="enlaceMapa")
+    contacto_ofertas = fields.Str(allow_none=True, data_key="contactoOfertas")
+    telefono_llamadas = fields.Str(allow_none=True, data_key="telefonoLlamadas")
     creado_en = fields.DateTime(data_key="creadoEn")
     material = fields.List(fields.Nested(MaterialSchema))
     anuncios = fields.List(fields.Nested(AnuncioSchema))
@@ -165,6 +175,7 @@ class VisitaSchema(Schema):
     creado_en = fields.DateTime(data_key="creadoEn")
     confirmada_en = fields.DateTime(allow_none=True, data_key="confirmadaEn")
     avisado_cliente_en = fields.DateTime(allow_none=True, data_key="avisadoClienteEn")
+    llego_en = fields.DateTime(allow_none=True, data_key="llegoEn")
     ventana_abierta = fields.Bool(data_key="ventanaAbierta")
     ventana_expira_en = fields.DateTime(allow_none=True, data_key="ventanaExpiraEn")
 
@@ -242,3 +253,14 @@ class AsistenteConversacionInput(Schema):
 
     asistente = fields.Str(required=True, validate=validate.OneOf(("ventas", "inmuebles")))
     inmueble_id = fields.Int(allow_none=True, data_key="inmuebleId")
+
+
+class InteresadoSchema(Schema):
+    id = fields.Int()
+    conversacion_id = fields.Int(allow_none=True, data_key="conversacionId")
+    tipo = fields.Str()
+    detalle = fields.Str(allow_none=True)
+    nombre_cliente = fields.Str(allow_none=True, data_key="nombreCliente")
+    telefono = fields.Str(allow_none=True)
+    creado_en = fields.DateTime(data_key="creadoEn")
+    actualizado_en = fields.DateTime(data_key="actualizadoEn")
