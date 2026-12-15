@@ -19,6 +19,14 @@
 
 ## Fase 0. Verificaciones en Meta antes de programar (lectura; lo que escriba, con permiso)
 
+> **Revisado el 2026-12-15 (solo lectura):** Meta muestra el +593 99 619 6100 como **registrado en la API** («Ready to send»),
+> en una cuenta de WhatsApp sin nombre del portafolio AzoShop, y esa cuenta **no está suscrita** a nuestra app «AzoShop Bot»
+> (la de Victoria sí). Freddy creía que era un número normal de la app del teléfono: lo más probable es que en algún momento
+> quedó registrado en la API, y por eso ya no funciona en su teléfono (no verificado cuándo ni cómo). Si es así, **hoy los
+> mensajes que lleguen a ese número no los ve nadie** (la campaña está frenada, así que por ahora no se pierde nada).
+> **Orden obligatorio:** primero registrar el número en `numeros_whatsapp` como `inmuebles` (Fase 4) y **después** suscribir la
+> cuenta; al revés, Victoria contestaría a los clientes de la casa.
+
 1. Que **nuestra app** reciba los mensajes del número de la casa: que esté suscrita a la cuenta de WhatsApp de ese número
    (hoy en la base no hay ninguna conversación de ese número). Si no lo está, suscribirla (`whatsapp_biz_subscribe_webhook`)
    **pidiendo confirmación**: es una escritura sin deshacer.
