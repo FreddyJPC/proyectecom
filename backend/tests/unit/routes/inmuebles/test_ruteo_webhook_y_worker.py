@@ -69,6 +69,21 @@ class TestWebhook:
         assert conversacion["asistente"] == "inmuebles" and conversacion["inmueble_id"] == 7
         assert conversacion["numero_negocio"] is None  # el número principal
 
+    def test_el_anuncio_de_la_casa_no_avisa_como_anuncio_sin_vincular(self):
+        # Entrada 0.0.213: el primer cliente real de la casa disparó «Llegó un anuncio nuevo sin vincular» por Telegram.
+        telegram, referral = MagicMock(), {"source_id": ANUNCIO_CASA, "source_type": "ad"}
+        servicio = _servicio(RuteoFalso(anuncios={ANUNCIO_CASA: 7}), telegram=telegram)
+        servicio._anuncios = FakeAnuncioServicio(anuncio_nuevo=True)
+        servicio._procesar(_dto(referral=referral))
+        assert not any("sin vincular" in str(c) for c in telegram.notificar_aviso.call_args_list)
+
+    def test_un_anuncio_nuevo_de_la_tienda_sigue_avisando(self):
+        telegram, referral = MagicMock(), {"source_id": "999", "source_type": "ad"}
+        servicio = _servicio(RuteoFalso(), telegram=telegram)
+        servicio._anuncios = FakeAnuncioServicio(anuncio_nuevo=True)
+        servicio._procesar(_dto(referral=referral))
+        assert any("sin vincular" in str(c) for c in telegram.notificar_aviso.call_args_list)
+
     def test_un_cliente_de_la_tienda_que_vuelve_por_el_anuncio_de_la_casa_cambia_de_asistente(self):
         conv_repo = FakeConversacionRepository({"593990001101": {"id": 5, "estado": "activa", "asistente": "ventas"}})
         referral = {"source_id": ANUNCIO_CASA, "source_type": "ad"}

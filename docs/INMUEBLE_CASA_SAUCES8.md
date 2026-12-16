@@ -132,8 +132,8 @@ financiamiento y crédito hipotecario, corredores, venta solo completa, antigüe
 local, primo (Stalin), aviso por Telegram, horario y mensaje de bienvenida.
 
 - [ ] **Fotos y videos**: los sube Javier desde la ficha en la app.
-- [ ] ¿El techo es de losa? (Javier lo averigua.)
-- [ ] ¿Tiene cisterna o bomba? ¿El agua llega constante? (Javier lo averigua.)
+- [x] ¿El techo es de losa? **No: es de eternit** (2026-12-16; decirlo solo si preguntan).
+- [x] ¿Tiene cisterna o bomba? **Bomba, no cisterna** (2026-12-16; decirlo solo si preguntan).
 - [ ] **Recordatorio para los que quedaron en «esperando que el cliente confirme»** (plantilla de Meta; junto con I-12).
 - [ ] **Detectar llamadas** al número del asistente (Javier lo aprueba aunque afecte a AzoShop, 2026-12-15): necesita activar la función de llamadas de WhatsApp (Calling API) en el número
       de Victoria y suscribirse al aviso `calls`. Así, cuando alguien llame, el sistema se entera, la llamada queda sin contestar y
