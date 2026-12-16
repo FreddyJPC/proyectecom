@@ -28,12 +28,15 @@ from src.routes.anuncios.repository import AnuncioRepository
 from src.routes.anuncios.ventana import ABIERTA, ventana_gratuita
 
 from .reglas import (
+    TIPO_CASA_SIN_RESPUESTA,
+    TIPO_CASA_VISITA,
     TIPO_EMPUJON,
     TIPO_PLANTILLA,
     cupo_restante,
     dentro_del_horario,
     es_momento_de_la_plantilla,
     es_momento_del_empujon,
+    es_momento_del_recordatorio,
     inicio_del_dia_de_ecuador,
     nombre_de_plantilla_valido,
 )
@@ -43,7 +46,13 @@ logger = logging.getLogger(__name__)
 
 # Cuántos fallos seguidos de un tipo, en las últimas horas, frenan ese tipo en las corridas siguientes. La plantilla frena con
 # uno solo: casi siempre es un problema de configuración (no aprobada, nombre mal) y no se arregla insistiendo.
-FALLOS_QUE_FRENAN = {TIPO_EMPUJON: 3, TIPO_PLANTILLA: 1}
+FALLOS_QUE_FRENAN = {TIPO_EMPUJON: 3, TIPO_PLANTILLA: 1, TIPO_CASA_VISITA: 3, TIPO_CASA_SIN_RESPUESTA: 3}
+
+# Recordatorios de la casa (entrada 0.0.214): su interruptor y su texto, en el orden en que se envían (la visita primero).
+RECORDATORIOS_CASA = (
+    (TIPO_CASA_VISITA, "inmuebles.recordatorio_visita_activo", "inmuebles.texto_recordatorio_visita"),
+    (TIPO_CASA_SIN_RESPUESTA, "inmuebles.recordatorio_sin_respuesta_activo", "inmuebles.texto_recordatorio_sin_respuesta"),
+)
 HORAS_DEL_FRENO = 3
 
 
@@ -77,10 +86,18 @@ class SeguimientoService:
     def ejecutar(self, ahora: Optional[datetime] = None) -> Dict[str, Any]:
         """Una corrida: escribe los seguimientos que toquen y devuelve un resumen (para el registro y las pruebas)."""
         resumen: Dict[str, Any] = {"enviados": [], "fallidos": 0, "motivo_de_pausa": None}
+        ahora = ahora or datetime.now(timezone.utc)
         try:
-            self._correr(ahora or datetime.now(timezone.utc), resumen)
+            self._correr(ahora, resumen)
         except Exception:
             logger.exception("Fallo no controlado en el seguimiento automático")
+        # La casa va aparte: un problema en la tienda no la frena, ni al revés.
+        casa: Dict[str, Any] = {"enviados": [], "fallidos": 0, "motivo_de_pausa": None}
+        try:
+            self._correr_casa(ahora, casa)
+        except Exception:
+            logger.exception("Fallo no controlado en los recordatorios de la casa")
+        resumen["casa"] = casa
         return resumen
 
     def _correr(self, ahora: datetime, resumen: Dict[str, Any]) -> None:
@@ -111,6 +128,81 @@ class SeguimientoService:
         if resumen["enviados"]:
             logger.info("Seguimiento automático: %d mensaje(s) enviados, %d fallidos", len(resumen["enviados"]), resumen["fallidos"])
             self._avisar_al_dueno(resumen["enviados"])
+
+    # ------------------------------------------------------------------ recordatorios de la casa (entrada 0.0.214)
+    def _correr_casa(self, ahora: datetime, resumen: Dict[str, Any]) -> None:
+        """A los interesados en una propiedad que se quedaron callados: un mensaje, una vez, antes de que se cierren las 24 h
+        gratuitas y dentro del horario del asistente. Tope propio (aparte del de la tienda) y aviso si se alcanza."""
+        from src.routes.inmuebles.logica import saludo_segun_hora  # perezoso: evita cargar inmuebles al importar la tarea
+
+        activos = [(tipo, clave_texto) for tipo, clave, clave_texto in RECORDATORIOS_CASA if parametros.valor(clave)]
+        if not activos:
+            resumen["motivo_de_pausa"] = "apagado"
+            return
+        inicio, fin = int(parametros.valor("inmuebles.hora_inicio")), int(parametros.valor("inmuebles.hora_fin"))
+        horas = int(parametros.valor("inmuebles.horas_recordatorio"))
+        tope = int(parametros.valor("inmuebles.tope_recordatorios"))
+        cupo = cupo_restante(tope, self._repo.contar_del_dia(inicio_del_dia_de_ecuador(ahora), de_la_casa=True))
+        if cupo <= 0:
+            resumen["motivo_de_pausa"] = "tope_diario"
+            return
+        quedaron_sin_cupo = False
+        for tipo, clave_texto in activos:
+            if self._repo.contar_fallos(tipo, ahora - timedelta(hours=HORAS_DEL_FRENO)) >= FALLOS_QUE_FRENAN[tipo]:
+                logger.warning("Recordatorio «%s» en pausa: hubo fallos en las últimas %d horas", tipo, HORAS_DEL_FRENO)
+                continue
+            texto = str(parametros.valor(clave_texto)).replace("{saludo}", saludo_segun_hora(ahora))
+            for candidato in self._repo.candidatos_casa(tipo, ahora, limite=cupo * 3 + 5):
+                if not es_momento_del_recordatorio(candidato["ultimo_cliente_en"], ahora, horas, inicio, fin):
+                    continue
+                if cupo <= 0:
+                    quedaron_sin_cupo = True
+                    break
+                resultado = self._enviar_casa(tipo, candidato, texto)
+                if resultado == "enviado":
+                    cupo -= 1
+                    resumen["enviados"].append({**candidato, "tipo": tipo})
+                elif resultado == "fallido":
+                    resumen["fallidos"] += 1
+        if resumen["enviados"]:
+            self._avisar_recordatorios_casa(resumen["enviados"])
+        if quedaron_sin_cupo:
+            self._telegram.notificar_aviso(
+                "⚠️ Se alcanzó el máximo de recordatorios de propiedades del día",
+                f"Ya salieron {tope} hoy y quedaron interesados sin recordatorio. Si es normal (muchos interesados), súbelo en "
+                "Parámetros → «Máximo de recordatorios de propiedades por día».",
+            )
+
+    def _enviar_casa(self, tipo: str, candidato: Dict[str, Any], texto: str) -> str:
+        """Reserva, envía DESDE el número por el que escribió el cliente y anota en la conversación."""
+        seguimiento_id = self._repo.reservar_casa(candidato["conversacion_id"], tipo, texto)
+        if seguimiento_id is None:
+            return "omitido"
+        try:
+            respuesta = self._canales.para_conversacion(candidato).enviar_texto(candidato["id_externo"], texto)
+        except (WhatsAppRequestError, WhatsAppBusinessError, CanalNoDisponibleError) as exc:
+            self._fallo(seguimiento_id, tipo, candidato, str(exc))
+            return "fallido"
+        except Exception as exc:  # un fallo raro no debe impedir escribirle a los demás
+            logger.exception("Error inesperado enviando el recordatorio %s", seguimiento_id)
+            self._fallo(seguimiento_id, tipo, candidato, f"Error inesperado: {exc}")
+            return "fallido"
+        try:
+            self._repo.marcar_enviado(seguimiento_id, candidato["conversacion_id"], texto, _wamid(respuesta))
+        except Exception:
+            logger.exception("El recordatorio %s se envió pero no se pudo anotar en la conversación", seguimiento_id)
+        return "enviado"
+
+    def _avisar_recordatorios_casa(self, enviados: List[Dict[str, Any]]) -> None:
+        lineas = []
+        for e in enviados:
+            nombre = f"{e['nombre']} · " if e.get("nombre") else ""
+            motivo = "visita sin confirmar" if e["tipo"] == TIPO_CASA_VISITA else "dejó de responder"
+            lineas.append(f"• {nombre}{etiqueta_de_cliente(e['canal'], e['id_externo'], e.get('telefono'))} ({motivo})")
+        self._telegram.notificar_aviso(
+            f"🏠 Recordatorio de la casa: se le escribió a {len(enviados)} interesado{'s' if len(enviados) != 1 else ''}",
+            "\n".join(lineas) + "\n\nSi contestan, el asistente los atiende. Míralos en la app: Conversaciones.",
+        )
 
     def _enviar_tipo(self, tipo: str, canales: List[str], ahora: datetime, cupo: int, resumen: Dict[str, Any]) -> int:
         """Envía los seguimientos de un tipo mientras haya cupo. Devuelve el cupo que queda."""

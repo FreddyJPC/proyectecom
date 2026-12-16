@@ -126,7 +126,7 @@ Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
   pregunta o insinúa que es un bot, **pasa al dueño en silencio**; todo paso al dueño es en silencio (sin despedida). La bienvenida la manda
   el CÓDIGO tal cual (ficha). Ante cualquier cifra u oferta no opina: pasa el «contacto para ofertas» de la ficha. Los teléfonos de la
   ficha son datos personales: **solo en la base, nunca en el repositorio**. Horario de atención por parámetro (`inmuebles.hora_inicio/fin`). **Entrada 0.0.208:** si alguien escribe al número de Victoria por una propiedad, Victoria usa
-  `pasar_a_propiedades` y el asistente responde en el mismo turno; el nombre del perfil de WhatsApp pasa por `nombre_para_saludar`.
+  `pasar_a_propiedades` y el asistente responde en el mismo turno; el nombre del perfil de WhatsApp pasa por `nombre_para_saludar`. **Entrada 0.0.214:** recordatorios de la casa (visita «Esperando al cliente» y quien dejó de responder) dentro de `jobs/seguimiento`, con tope propio (`inmuebles.tope_recordatorios`) y apagados de fábrica.
 
 **Código**
 - Cambios con tests. Seguir el patrón de capas existente
@@ -167,7 +167,7 @@ PostgreSQL 16 (`/usr/lib/postgresql/16/bin`):
    `WHATSAPP_WEBHOOK_VERIFY_TOKEN=token-secreto-de-prueba`, y
    `SUPABASE_DB_URL=postgresql://postgres@localhost:5433/postgres`.
 4. `python tools/apply_migrations.py` y luego `python -m pytest -q`
-   desde `backend/`. Estado actual: **3238 tests pasando**.
+   desde `backend/`. Estado actual: **3275 tests pasando**.
 
 **Interfaz (frontend)** — sistema de diseño definido en ADR-009
 - Colores y estados **solo con tokens** de `src/app/globals.css` (`bg-primary`,

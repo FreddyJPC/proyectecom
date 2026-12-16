@@ -589,6 +589,89 @@ CATALOGO: Tuple[Parametro, ...] = (
         largo_maximo=600,
         aplica=APLICA_SIGUIENTE_USO,
     ),
+    # Recordatorios de la casa (entrada 0.0.214): un mensaje, una vez, dentro de las 24 h gratuitas, a quien se quedó callado.
+    # Los envía el seguimiento automático (jobs/seguimiento), que respeta «no contactar» y el tope; vienen APAGADOS.
+    Parametro(
+        clave="inmuebles.recordatorio_visita_activo",
+        grupo="inmuebles",
+        nombre="Recordar la visita a quien no confirmó",
+        para_que_sirve=(
+            "Encendido: a quien dejó su visita «Esperando al cliente» (dijo «mañana o pasado» sin día ni hora) y no volvió a "
+            "escribir, se le manda una sola vez el «Mensaje para recordar la visita», antes de que se cierren las 24 h gratuitas. "
+            "Nunca a quien pidió que no lo contacten, ni a una conversación que atiendes tú."
+        ),
+        tipo=TIPO_BOOLEANO,
+        defecto=False,
+        aplica=APLICA_PROXIMA_CORRIDA,
+    ),
+    Parametro(
+        clave="inmuebles.texto_recordatorio_visita",
+        grupo="inmuebles",
+        nombre="Mensaje para recordar la visita",
+        para_que_sirve=(
+            "Lo que recibe quien dejó la visita sin día ni hora. {saludo} se reemplaza por «Buenos días», «Buenas tardes» o "
+            "«Buenas noches» según la hora de Ecuador. Va sin nombre, para no equivocarse con apodos."
+        ),
+        tipo=TIPO_TEXTO,
+        # Texto aprobado por Javier (2026-12-16).
+        defecto="{saludo}. Le escribo por la visita a la casa de Sauces 8: ¿ya tiene un día y una hora que le queden bien?",
+        largo_maximo=500,
+        aplica=APLICA_PROXIMA_CORRIDA,
+    ),
+    Parametro(
+        clave="inmuebles.recordatorio_sin_respuesta_activo",
+        grupo="inmuebles",
+        nombre="Escribirle a quien dejó de responder",
+        para_que_sirve=(
+            "Encendido: a quien recibió la información de la propiedad y no siguió la conversación ni pidió visita, se le manda "
+            "una sola vez el «Mensaje para quien dejó de responder», antes de que se cierren las 24 h gratuitas. No se manda si "
+            "ya recibió el recordatorio de la visita."
+        ),
+        tipo=TIPO_BOOLEANO,
+        defecto=False,
+        aplica=APLICA_PROXIMA_CORRIDA,
+    ),
+    Parametro(
+        clave="inmuebles.texto_recordatorio_sin_respuesta",
+        grupo="inmuebles",
+        nombre="Mensaje para quien dejó de responder",
+        para_que_sirve="Lo que recibe quien se quedó callado después de la información. {saludo} se reemplaza según la hora.",
+        tipo=TIPO_TEXTO,
+        defecto="{saludo}. ¿Pudo ver la información de la casa? Si gusta, le envío fotos o coordinamos una visita sin compromiso.",
+        largo_maximo=500,
+        aplica=APLICA_PROXIMA_CORRIDA,
+    ),
+    Parametro(
+        clave="inmuebles.horas_recordatorio",
+        grupo="inmuebles",
+        nombre="Horas de silencio antes del recordatorio",
+        para_que_sirve=(
+            "Cuántas horas después del último mensaje del cliente se le escribe. WhatsApp deja escribir gratis hasta las 24 h: "
+            "22 deja margen. Si cae de madrugada (fuera del horario del asistente), se envía antes, en la última hora del horario."
+        ),
+        tipo=TIPO_ENTERO,
+        defecto=22,
+        minimo=1,
+        maximo=23,
+        unidad="horas",
+        aplica=APLICA_PROXIMA_CORRIDA,
+    ),
+    Parametro(
+        clave="inmuebles.tope_recordatorios",
+        grupo="inmuebles",
+        nombre="Máximo de recordatorios de propiedades por día",
+        para_que_sirve=(
+            "Freno de emergencia: si algo saliera mal, nunca se escribe a más gente que esto en un día. Alto a propósito para "
+            "no dejar a nadie sin recordatorio; si se alcanza, te avisa por Telegram. Es aparte del de la tienda."
+        ),
+        tipo=TIPO_ENTERO,
+        # Decisión de Javier (2026-12-16): 100.
+        defecto=100,
+        minimo=1,
+        maximo=1000,
+        unidad="mensajes",
+        aplica=APLICA_PROXIMA_CORRIDA,
+    ),
     # ------------------------------------------------------------------ Stock
     Parametro(
         clave="stock.cache_segundos",

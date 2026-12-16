@@ -67,3 +67,57 @@ def nombre_de_plantilla_valido(nombre: str) -> bool:
 
 def cupo_restante(tope_diario: int, enviados_hoy: int) -> int:
     return max(0, tope_diario - enviados_hoy)
+
+
+# ------------------------------------------------------------------ Recordatorios de la casa (entrada 0.0.214)
+TIPO_CASA_VISITA = "casa_visita"
+TIPO_CASA_SIN_RESPUESTA = "casa_sin_respuesta"
+TIPOS_CASA = (TIPO_CASA_VISITA, TIPO_CASA_SIN_RESPUESTA)
+# Si las horas de espera caen de madrugada, se busca un momento ANTES dentro del horario, pero nunca antes de esto: un recordatorio
+# a las pocas horas de la última conversación ya no es un recordatorio.
+HORAS_MINIMAS_DEL_RECORDATORIO = 12
+
+
+def _en_horario_casa(momento: datetime, inicio: int, fin: int) -> bool:
+    from src.routes.inmuebles.logica import en_horario  # perezoso: reglas puras sin cargar el módulo al importar
+
+    return en_horario(momento.astimezone(ZONA_ECUADOR).hour, inicio, fin)
+
+
+def momento_del_recordatorio(ultimo_mensaje_del_cliente: datetime, horas: int, inicio: int, fin: int):
+    """Desde cuándo se le puede mandar el recordatorio de la casa (o None si no hay un momento razonable).
+
+    Lo normal: `horas` después de su último mensaje. Si ese momento cae fuera del horario del asistente (de madrugada), el
+    primero dentro del horario mientras siga abierta la ventana de 24 h (con su margen); y si la ventana se cierra antes, la
+    ÚLTIMA hora del horario anterior (p. ej. de 0:00 a 0:59 si atiende hasta la 1:00), para no perder el mensaje gratuito.
+    La tarea corre cada 30 minutos: por eso se apunta a una hora entera dentro del horario, no a su último minuto."""
+    desde = ultimo_mensaje_del_cliente + timedelta(hours=horas)
+    hasta = ultimo_mensaje_del_cliente + timedelta(hours=HORAS_VENTANA_DE_SERVICIO - MARGEN_ANTES_DEL_CIERRE_HORAS)
+    if desde > hasta:
+        return None
+    # El primer momento dentro del horario, desde `desde`, en pasos de 30 minutos (tan fino como la tarea).
+    paso = timedelta(minutes=30)
+    # Tiene que quedar al menos una corrida (30 min) antes de que se cierre la ventana.
+    momento = desde
+    while momento + paso <= hasta:
+        if _en_horario_casa(momento, inicio, fin):
+            return momento
+        momento += paso
+    # La ventana se cierra de madrugada: se adelanta a la última hora del horario, antes de `desde`.
+    minimo = ultimo_mensaje_del_cliente + timedelta(hours=HORAS_MINIMAS_DEL_RECORDATORIO)
+    momento = desde - paso
+    while momento >= minimo:
+        if _en_horario_casa(momento, inicio, fin):
+            return max(minimo, momento - timedelta(minutes=30))
+        momento -= paso
+    return None
+
+
+def es_momento_del_recordatorio(ultimo_mensaje_del_cliente: datetime, ahora: datetime, horas: int, inicio: int, fin: int) -> bool:
+    """¿Toca ahora? Ya llegó su momento, todavía queda ventana de 24 h (con margen) y estamos dentro del horario."""
+    momento = momento_del_recordatorio(ultimo_mensaje_del_cliente, horas, inicio, fin)
+    if momento is None or ahora < momento:
+        return False
+    if horas_de_silencio(ultimo_mensaje_del_cliente, ahora) > HORAS_VENTANA_DE_SERVICIO - MARGEN_ANTES_DEL_CIERRE_HORAS:
+        return False
+    return _en_horario_casa(ahora, inicio, fin)
