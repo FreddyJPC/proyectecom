@@ -63,7 +63,9 @@ FICHA = {
         "al momento de la compraventa.\n"
         "¿Venden solo un departamento o el local? ¿La alquilan? No: es solo la venta de la casa completa.\n"
         "¿Es inmobiliaria? No, el trato es directo con el dueño, sin intermediarios.\n"
-        "¿Qué incluye? Se entrega vacía, sin muebles ni electrodomésticos."
+        "¿Qué incluye? Se entrega vacía, sin muebles ni electrodomésticos.\n"
+        "¿El techo es de losa? (decirlo SOLO si lo preguntan) No: el techo es de eternit.\n"
+        "¿Tiene cisterna? ¿Cómo llega el agua? (decirlo SOLO si lo preguntan) No tiene cisterna; tiene bomba de agua."
     ),
     "temas_no_responder": None,
     "horarios_visita": (
