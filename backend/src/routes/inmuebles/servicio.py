@@ -37,7 +37,7 @@ from .ruteo import ASISTENTES, INMUEBLES
 
 logger = logging.getLogger(__name__)
 
-MAXIMO_MATERIAL = 20  # fotos y videos por propiedad
+MAXIMO_MATERIAL = 30  # fotos y videos por propiedad (pedido de Freddy, entrada 0.0.210)
 
 
 class InmuebleNoEncontradoError(Exception):

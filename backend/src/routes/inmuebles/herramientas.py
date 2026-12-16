@@ -10,7 +10,6 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
 
-from src.config.parametros import parametros
 from src.integrations.canales import etiqueta_de_cliente, get_registro_canales
 from src.integrations.llm.contratos import HerramientaLLM, ResultadoHerramienta
 from src.routes.imagenes.logica import PREFIJO_FOTO, PREFIJO_VIDEO, TIPO_VIDEO, galeria_para_enviar
@@ -277,7 +276,9 @@ class HerramientasInmuebles:
         pendientes = galeria[ya_enviadas:]
         if not pendientes:
             return "Ya le enviaste todas las fotos y videos de esta propiedad: no los repitas. Ofrécele la ubicación o una visita."
-        tanda = pendientes[: parametros.valor("bot.max_fotos_por_envio")]
+        # Entrada 0.0.210 (pedido de Freddy): en una propiedad se manda TODO el material que falta de una vez, sin tandas
+        # (el tope de «Material por envío» es para los productos de Victoria).
+        tanda = pendientes
         conversacion = self._conversaciones.obtener_por_id(conversacion_id)
         canal = self._canales().para_conversacion(conversacion)
         enviadas = 0

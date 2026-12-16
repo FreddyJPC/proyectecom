@@ -14,7 +14,7 @@ import type { InmuebleDetalle, MaterialInmueble } from "@/types/inmueble";
 import { BUCKET, esVideo, prepararFoto, revisarVideo } from "../../catalogo/producto/[sku]/galeria-fotos";
 
 /** Máximo de fotos y videos por propiedad (espejo de `MAXIMO_MATERIAL` del backend). */
-const MAXIMO = 20;
+const MAXIMO = 30;
 
 /** Las fotos y videos de la propiedad: los mismos cuidados que la galería de un producto (fotos reducidas a JPG, videos MP4 de
  * hasta 16 MB), en la carpeta de la propiedad dentro del bucket «productos». */
