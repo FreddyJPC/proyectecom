@@ -211,7 +211,9 @@ class WebhookService:
         except Exception:
             logger.exception("No se pudo registrar la llegada por anuncio", extra={"wamid": dto.wamid})
             return
-        if resultado["anuncio_nuevo"]:
+        # Un anuncio vinculado a una PROPIEDAD no es «sin vincular»: lo atiende el asistente de inmuebles y no se vincula a un
+        # producto (entrada 0.0.213: el primer cliente de la casa disparó este aviso por error).
+        if resultado["anuncio_nuevo"] and conversacion.get("asistente") != "inmuebles":
             datos = resultado["datos"]
             nombre = f"«{datos['titulo']}» " if datos.get("titulo") else ""
             self._telegram.notificar_aviso(
