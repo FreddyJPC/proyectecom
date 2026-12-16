@@ -194,6 +194,16 @@ def test_fotos_sin_repetir():
     assert "Ya le enviaste todas" in herramientas.ejecutar("enviar_material", 1, {"codigo": "CASA-GYE-01"}, "x").contenido
 
 
+def test_manda_todo_el_material_de_una_vez_aunque_pase_el_tope_de_victoria():
+    # Entrada 0.0.210: en una propiedad no hay tandas (el tope de «Material por envío», 12, es solo para los productos).
+    material = [{"url": f"https://x.supabase.co/{i}.jpg", "storage_path": f"i7/{i}.jpg"} for i in range(30)]
+    servicio, *_, canal, _, _ = _armar([
+        _usa("enviar_material", {"codigo": "CASA-GYE-01"}), _texto("Listo, le mandé las fotos."),
+    ], material=material)
+    servicio.procesar_turno(1)
+    assert canal.enviar_imagen.call_count == 30
+
+
 def test_pedido_de_visita_no_confirma_y_avisa_por_telegram():
     servicio, _, _, _, _, telegram, visitas = _armar([
         _usa("solicitar_visita", {"codigo": "CASA-GYE-01", "preferencia": "el sábado a las 10", "nombre_cliente": "María", "personas": 2}),
