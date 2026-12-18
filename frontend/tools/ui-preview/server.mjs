@@ -118,7 +118,10 @@ const conversaciones = convs.map((c, i) => ({
   nombreCliente: c[1], origen: c[2], estado: c[3], productoInteres: c[4], sinRevisar: c[5],
   ultimoMensaje: { rol: c[6], contenido: c[7], creadoEn: ago(c[8]) }, creadaEn: ago(c[8] + 300), actualizadaEn: ago(c[8]),
   asistente: c[0] === TELEFONO_INMUEBLE ? "inmuebles" : "ventas",
+  // Fijar chats (migración 051): la casa viene fijada para ver el ícono en la lista.
+  fijadaEn: c[0] === TELEFONO_INMUEBLE ? now - 60000 : null,
 }));
+const conFijada = (c) => { const { fijadaEn, ...resto } = c; return { ...resto, fijada: fijadaEn != null }; };
 const mensajesDe = (c) => {
   if (c.asistente === "inmuebles") {
     return [
@@ -195,7 +198,7 @@ const convDetalle = (id) => {
       ventanaGratuita: gratuita,
       anuncio: meta ? { idAnuncio: ad.id, ...meta, producto: vinculo ? { sku: vinculo.sku, nombre: nombreProductoBot(vinculo.sku) } : null, llegadas: ad.llegadas.length } : null,
       llegadasPorAnuncio: ad.llegadas,
-      asistente: c.asistente, inmuebleId: c.asistente === "inmuebles" ? 1 : null,
+      asistente: c.asistente, inmuebleId: c.asistente === "inmuebles" ? 1 : null, fijada: c.fijadaEn != null,
       inmuebleTitulo: c.asistente === "inmuebles" ? "Casa de dos pisos en Guayaquil" : null,
     },
     lead: c.nombreCliente && c.asistente !== "inmuebles" ? {
@@ -1606,9 +1609,25 @@ const server = http.createServer((req, res) => {
       if (q.get("origen")) items = items.filter((c) => c.origen === q.get("origen"));
       if (q.get("canal")) items = items.filter((c) => c.canal === q.get("canal"));
       if (q.get("q")) items = items.filter((c) => (c.idExterno + (c.telefono || "") + (c.nombre || "") + (c.nombreCliente || "")).toLowerCase().includes(q.get("q").toLowerCase()));
-      return send({ ...paginar(items, q), totalesPorFiltroRapido: totalesConv() });
+      // Las fijadas primero (la última fijada arriba), como el backend.
+      items = [...items].sort((a, b) => (b.fijadaEn ?? -1) - (a.fijadaEn ?? -1));
+      const pagina = paginar(items, q);
+      return send({ ...pagina, items: pagina.items.map(conFijada), totalesPorFiltroRapido: totalesConv() });
     }
     let m;
+    if ((m = p.match(/^\/conversaciones\/(\d+)\/fijada$/)) && req.method === "PATCH") {
+      if (ROL_SESION !== "dueno") return send({ error: "Solo el dueño puede hacer este cambio." }, 403);
+      let raw = "";
+      req.on("data", (c) => (raw += c));
+      return req.on("end", () => {
+        const body = raw ? JSON.parse(raw) : {};
+        const c = conversaciones.find((x) => String(x.id) === m[1]);
+        if (!c) return send({ error: "No existe esa conversación." }, 404);
+        if (typeof body.fijada !== "boolean") return send({ error: "Datos inválidos." }, 422);
+        c.fijadaEn = body.fijada ? (c.fijadaEn ?? Date.now()) : null;
+        send({ status: "ok", fijada: body.fijada });
+      });
+    }
     if ((m = p.match(/^\/conversaciones\/(\d+)$/))) return send(convDetalle(m[1]));
     if ((m = p.match(/^\/conversaciones\/\d+\/mensajes\/(\d+)\/archivo$/))) {
       if (m[1].endsWith("51")) {

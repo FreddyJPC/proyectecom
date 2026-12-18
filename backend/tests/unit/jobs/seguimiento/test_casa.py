@@ -126,7 +126,8 @@ class TestRecordatorios:
         assert len(casa_resumen["enviados"]) == 1 and casa_resumen["enviados"][0]["tipo"] == "casa_visita"
         (destino, texto), = canal.textos
         assert destino == T1 and texto.startswith(("Buenos días.", "Buenas tardes.", "Buenas noches.")) and "{saludo}" not in texto
-        assert "Recordatorio de la casa" in telegram.notificar_aviso.call_args.args[0]
+        # Entrada 0.0.216: sin aviso por Telegram por cada recordatorio (se ven en la conversación).
+        assert not any("Recordatorio de la casa" in str(c) for c in telegram.notificar_aviso.call_args_list)
 
     def test_a_quien_dejo_de_responder_le_llega_el_otro_texto(self, servicio, canal, casa):
         _interesado(T1, casa, 22.5)

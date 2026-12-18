@@ -14,6 +14,7 @@ from typing import List, Optional
 from src.config.parametros import parametros
 from src.integrations.llm.contratos import AdjuntoLLM, MensajeLLM
 from src.integrations.llm.factory import get_llm_client
+from src.routes.imagenes.logica import galeria_para_enviar
 from src.routes.whatsapp.conversation_service import VictoriaConversationService, _fecha_legible_ecuador, armar_instrucciones
 from src.routes.whatsapp.nombre_cliente import nombre_para_saludar
 
@@ -24,6 +25,7 @@ from .logica import (
     catalogo_para_el_asistente,
     ficha_para_el_asistente,
     hora_legible,
+    saludo_segun_hora,
     visitas_para_el_asistente,
 )
 from .repository import InmuebleRepository, MaterialInmuebleRepository, VisitaRepository
@@ -105,8 +107,7 @@ class AsistenteInmueblesService(VictoriaConversationService):
                     "Todavía no se sabe por cuál propiedad escribe. Pregúntale con amabilidad cuál le interesa (por la zona o el "
                     "tipo) y usa su código en las herramientas. Propiedades disponibles:\n" + catalogo_para_el_asistente(activos)
                 )
-        cantidad = len(self._material.listar(inmueble["id"]))
-        return ficha_para_el_asistente(inmueble, cantidad)
+        return ficha_para_el_asistente(inmueble, galeria_para_enviar(self._material.listar(inmueble["id"])))
 
     def _contexto_cliente(self, conversacion: dict) -> str:
         # El nombre del perfil de WhatsApp puede ser un apodo, un negocio o un emoji (entrada 0.0.208): lo que claramente no
@@ -162,6 +163,7 @@ class AsistenteInmueblesService(VictoriaConversationService):
             contexto_inmueble=contexto_inmueble,
             contexto_lead_actual=self._contexto_cliente(conversacion),
             fecha_actual=f"{_fecha_legible_ecuador()}, {hora_legible(ahora)}",
+            saludo_ahora=saludo_segun_hora(ahora),
         )
         llm = self._llm_fijo or get_llm_client()
         max_turnos = self._max_turnos_fijo if self._max_turnos_fijo is not None else parametros.valor("bot.max_turnos_herramientas")

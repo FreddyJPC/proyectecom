@@ -2,6 +2,7 @@
 El asistente de inmuebles con una IA falsa y repositorios en memoria: qué herramientas usa, qué manda al cliente (siempre datos
 de la ficha, nunca de la IA) y que no toca nada de la tienda (leads, pedidos).
 """
+from datetime import datetime
 from decimal import Decimal
 from unittest.mock import MagicMock
 
@@ -157,6 +158,9 @@ def test_una_sola_propiedad_activa_queda_asignada_y_su_ficha_va_en_las_instrucci
     assert "CASA-GYE-01" in system and "Frente al parque" in system
     assert "NO lo digas" in system  # el precio está oculto en esta ficha
     assert "Victoria" not in system and "AzoShop" not in system
+    # Entrada 0.0.216: el saludo lo calcula el código con la hora de Ecuador (aunque el cliente salude distinto).
+    from src.routes.inmuebles.logica import ZONA_ECUADOR, saludo_segun_hora
+    assert f"con «{saludo_segun_hora(datetime.now(ZONA_ECUADOR))}», que es el saludo" in system
     assert llm.herramientas == [
         "enviar_ubicacion", "enviar_material", "solicitar_visita", "cancelar_visita", "avisar_llegada",
         "pasar_contacto_para_ofertas", "anotar_interes", "dar_telefono_para_llamar", "pasar_al_dueno",
@@ -182,6 +186,13 @@ def test_la_ubicacion_sale_de_la_ficha_como_pin():
     assert any(f["tipo"] == "ubicacion" and "maps.google.com/?q=-2.170998,-79.922359" in f["contenido"] for f in mensajes.filas)
 
 
+def test_solo_fotos_no_habla_de_videos_ni_de_cuantas():
+    material = [{"url": f"https://x.supabase.co/{i}.jpg", "storage_path": f"i7/{i}.jpg"} for i in range(3)]
+    servicio, *_ = _armar([_texto("ok")], material=material)
+    resultado = servicio._herramientas.ejecutar("enviar_material", 1, {"codigo": "CASA-GYE-01"}, "x").contenido
+    assert "«Le mandé las fotos»" in resultado and "video" not in resultado and "3" not in resultado
+
+
 def test_fotos_sin_repetir():
     material = [{"url": "https://x.supabase.co/a.jpg", "storage_path": "i7/a.jpg"}, {"url": "https://x.supabase.co/b.mp4", "storage_path": "i7/b.mp4"}]
     servicio, _, _, mensajes, canal, *_ = _armar([
@@ -191,7 +202,7 @@ def test_fotos_sin_repetir():
     canal.enviar_imagen.assert_called_once()
     canal.enviar_video.assert_called_once()
     herramientas = servicio._herramientas
-    assert "Ya le enviaste todas" in herramientas.ejecutar("enviar_material", 1, {"codigo": "CASA-GYE-01"}, "x").contenido
+    assert "Ya le enviaste antes las fotos y videos" in herramientas.ejecutar("enviar_material", 1, {"codigo": "CASA-GYE-01"}, "x").contenido
 
 
 def test_manda_todo_el_material_de_una_vez_aunque_pase_el_tope_de_victoria():
@@ -320,13 +331,28 @@ def test_la_regla_del_precio_lleva_las_ofertas_al_contacto():
 
     texto = precio_para_el_asistente(CASA_SAUCES)
     assert "98,000" in texto
-    assert "sí, es conversable" in texto and "pasar_contacto_para_ofertas" in texto and "no opines sobre la cifra" in texto
+    assert "sí es negociable" in texto and "pasar_contacto_para_ofertas" in texto and "no opines sobre la cifra" in texto
+    # Entrada 0.0.216: el contacto solo cuando quiere negociar, nunca si solo preguntó el precio.
+    assert "NO ofrezcas ningún contacto" in texto
+
+
+def test_el_contacto_se_presenta_como_el_dueno_y_sin_enumerar_temas():
+    from src.routes.inmuebles.herramientas import instrucciones_del_contacto
+
+    texto = instrucciones_del_contacto("mi papá, al 0990000000", CASA_SAUCES, "mi papá")
+    assert "mi papá, el dueño de la casa" in texto and "CON su número" in texto
+    assert "sí es negociable" in texto and "98,000" in texto
+    assert "nunca «condiciones», «formas de pago»" in texto
+    # Si el parámetro ya dice «el propietario», no se repite: «al dueño de la casa».
+    assert "puede contactar al dueño de la casa" in instrucciones_del_contacto("x", CASA_SAUCES, "el propietario")
+    # Precio oculto: el ejemplo no lo menciona.
+    assert "98,000" not in instrucciones_del_contacto("x", {**CASA_SAUCES, "mostrar_precio": False}, "mi papá")
 
 
 def test_una_oferta_pasa_el_contacto_anota_y_avisa():
     servicio, _, conversaciones, _, _, telegram, _ = _armar_casa([_texto("ok")])
     resultado = servicio._herramientas.ejecutar("pasar_contacto_para_ofertas", 1, {"codigo": "CASA-GYE-01", "detalle": "ofrece 70 mil"}, "o")
-    assert "mi papá, al 0990000000" in resultado.contenido and "si no le contesta" in resultado.contenido
+    assert "mi papá, al 0990000000" in resultado.contenido and "Si no le contesta" in resultado.contenido
     assert servicio._herramientas._interesados.filas == [(7, 1, "oferta", "ofrece 70 mil")]
     titulo, detalle = telegram.notificar_aviso.call_args.args
     assert "precio" in titulo and "ofrece 70 mil" in detalle

@@ -48,7 +48,7 @@ FICHA = {
         "de la compraventa. Mi papá es el único dueño: compraventa y traspaso directo."
     ),
     "preguntas_frecuentes": (
-        "¿Es negociable? Sí, es conversable; para temas de precio y ofertas le paso el contacto de mi papá.\n"
+        "¿Es negociable? Sí, es negociable; si gusta hablar de precios, le paso el contacto de mi papá, el dueño de la casa, con su número.\n"
         "¿Por qué la venden? Ya no vivimos en Guayaquil y no podemos gestionar las rentas, por eso preferimos venderla.\n"
         "¿Se puede construir más pisos? No: la estructura es solo para 2 pisos.\n"
         "¿Tiene parqueadero? La casa no incluye parqueo, pero en la zona hay parqueos privados con garita y guardia 24 horas, incluso "

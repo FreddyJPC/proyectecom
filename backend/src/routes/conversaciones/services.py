@@ -167,6 +167,7 @@ class ConversacionesService:
                     # En una conversación de propiedades, «de qué habla» es la propiedad, no un producto.
                     producto_interes=fila.get("inmueble_titulo") if fila.get("asistente") == "inmuebles" else fila.get("producto_nombre"),
                     asistente=fila.get("asistente") or "ventas",
+                    fijada=fila.get("fijada_en") is not None,
                     sin_revisar=(fila["estado"] in ESTADOS_QUE_ESPERAN_AL_DUENO and fila.get("vista_en") is None),
                     ultimo_mensaje=ultimo_mensaje,
                     creada_en=_iso(fila["creada_en"]),
@@ -270,6 +271,7 @@ class ConversacionesService:
             asistente=conversacion.get("asistente") or "ventas",
             inmueble_id=conversacion.get("inmueble_id"),
             inmueble_titulo=self._titulo_inmueble(conversacion.get("inmueble_id")),
+            fijada=conversacion.get("fijada_en") is not None,
         )
 
         return DetalleCompletoDTO(conversacion=conversacion_dto, lead=lead_dto, mensajes=mensajes)
@@ -580,6 +582,12 @@ class ConversacionesService:
         # escritura del cliente lo vuelve a escalar automáticamente por la
         # regla determinista de postventa -- no es un bug.
         self._conversaciones.actualizar_estado(conversacion_id, "activa")
+
+    def fijar(self, conversacion_id: int, fijada: bool) -> None:
+        """Fija la conversación arriba en la lista del panel o la suelta (migración 051)."""
+        if self._conversaciones.obtener_por_id(conversacion_id) is None:
+            raise ConversacionNoEncontradaError(f"No existe una conversación con id={conversacion_id}.")
+        self._conversaciones.fijar(conversacion_id, fijada)
 
     def actualizar_notas(self, conversacion_id: int, notas_internas: Optional[str]) -> None:
         if self._conversaciones.obtener_por_id(conversacion_id) is None:

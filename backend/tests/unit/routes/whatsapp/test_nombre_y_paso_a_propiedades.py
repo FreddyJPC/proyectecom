@@ -53,6 +53,8 @@ class TestHerramientaOfrecida:
 
     def test_la_descripcion_aclara_que_la_casa_de_entrega_no_cuenta(self):
         assert "me lo entregan en mi casa" in HERRAMIENTA_PROPIEDAD.descripcion
+        # Entrada 0.0.216: ante un enlace sin contexto, una pregunta general (no «¿es por la casa o un producto?»).
+        assert "¿En qué le puedo ayudar?" in HERRAMIENTA_PROPIEDAD.descripcion
 
 
 class TestHandler:

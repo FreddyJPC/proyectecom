@@ -31,6 +31,8 @@ class ConversacionResumenDTO:
     actualizada_en: Optional[str]
     # Módulo «Inmuebles»: quién la atiende («ventas» = Victoria, «inmuebles» = asistente de propiedades).
     asistente: str = "ventas"
+    # Fijada arriba en la lista (migración 051).
+    fijada: bool = False
 
 
 @dataclass
@@ -144,6 +146,7 @@ class ConversacionDetalleDTO:
     asistente: str = "ventas"
     inmueble_id: Optional[int] = None
     inmueble_titulo: Optional[str] = None
+    fijada: bool = False
 
 
 @dataclass

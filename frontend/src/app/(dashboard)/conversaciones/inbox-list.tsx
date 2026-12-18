@@ -1,6 +1,6 @@
 "use client";
 
-import { Filter, Inbox, MessageCircle, Search, X } from "lucide-react";
+import { Filter, Inbox, MessageCircle, Pin, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -40,6 +40,14 @@ const ORIGENES: Record<string, string> = {
 
 const FILTRO_CANALES: Record<string, string> = { todos: "Todos los canales", ...CANALES };
 
+/** Aviso para que la lista se refresque al momento (p. ej. al fijar un chat desde su pantalla), sin esperar al refresco
+ * automático. La lista vive en el layout y el chat en la página: no comparten estado. */
+const EVENTO_LISTA_CAMBIO = "conversaciones:lista-cambio";
+
+export function avisarCambioEnLaLista() {
+  window.dispatchEvent(new Event(EVENTO_LISTA_CAMBIO));
+}
+
 /** Lista de conversaciones con búsqueda, filtros rápidos y refresco
  * automático. Vive en el layout, así que no pierde su estado al abrir un
  * chat. */
@@ -72,6 +80,11 @@ export function InboxList() {
   const { data, error, cargando, actualizando, recargar } = useApi<ConversacionesListado>(`/conversaciones?${params}`, {
     intervalo: REFRESCO_MS,
   });
+
+  useEffect(() => {
+    window.addEventListener(EVENTO_LISTA_CAMBIO, recargar);
+    return () => window.removeEventListener(EVENTO_LISTA_CAMBIO, recargar);
+  }, [recargar]);
 
   const totales = data?.totalesPorFiltroRapido;
   const chips: Chip[] = [
@@ -237,7 +250,18 @@ export function InboxList() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-2">
                         <p className={cn("truncate", c.sinRevisar ? "font-semibold" : "font-medium")}>{nombre}</p>
-                        <span className={cn("shrink-0 text-xs", c.sinRevisar ? "font-medium text-status-danger-ink" : "text-muted-foreground")}>
+                        <span
+                          className={cn(
+                            "flex shrink-0 items-center gap-1 text-xs",
+                            c.sinRevisar ? "font-medium text-status-danger-ink" : "text-muted-foreground",
+                          )}
+                        >
+                          {c.fijada && (
+                            <>
+                              <Pin className="size-3.5 text-muted-foreground" aria-hidden />
+                              <span className="sr-only">Fijada arriba ·</span>
+                            </>
+                          )}
                           {tiempoRelativo(c.actualizadaEn)}
                         </span>
                       </div>
