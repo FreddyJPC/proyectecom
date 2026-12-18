@@ -594,7 +594,9 @@ HERRAMIENTA_PROPIEDAD = HerramientaLLM(
         "vio en un anuncio o le contaron), no por un producto de la tienda. Ejemplos: «vi el anuncio de la casa», «¿dónde "
         "queda la casa?», «cuánto cuesta el departamento». NO la uses si «casa» es solo dónde quiere recibir su pedido "
         "(«¿me lo entregan en mi casa?») ni para productos para el hogar. Al usarla, otro compañero del equipo que lleva las "
-        "propiedades le responde en este mismo momento: tú NO le escribes nada más."
+        "propiedades le responde en este mismo momento: tú NO le escribes nada más. Si el cliente solo manda un enlace, una "
+        "foto o un saludo que no deja ver qué busca, no adivines ni le preguntes si es por una propiedad o por un producto: "
+        "salúdalo y pregúntale algo general, como «¿En qué le puedo ayudar?»."
     ),
     parametros={
         "type": "object",

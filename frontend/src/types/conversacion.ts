@@ -27,6 +27,8 @@ export type ConversacionResumen = {
   actualizadaEn: string | null;
   /** Módulo «Inmuebles»: «inmuebles» si la atiende el asistente de propiedades. */
   asistente?: "ventas" | "inmuebles";
+  /** Fijada arriba en la lista (migración 051). */
+  fijada: boolean;
 };
 
 export type TotalesPorFiltroRapido = {
@@ -148,6 +150,8 @@ export type ConversacionDetalle = {
   asistente?: "ventas" | "inmuebles";
   inmuebleId?: number | null;
   inmuebleTitulo?: string | null;
+  /** Fijada arriba en la lista (migración 051). */
+  fijada: boolean;
 };
 
 export type ConversacionDetalleCompleto = {

@@ -14,7 +14,9 @@ _SELECT_CONVERSACION = (
     "select c.id, c.contacto_id, c.canal, c.id_externo, c.nombre_perfil, ct.telefono, ct.nombre as contacto_nombre, "
     "c.origen, c.id_anuncio, c.ctwa_clid, c.estado, c.vista_en, c.notas_internas, c.creada_en, c.actualizada_en, "
     # Módulo «Inmuebles» (migración 037): quién atiende, de qué propiedad se habla y por qué número del negocio llegó.
-    "c.asistente, c.inmueble_id, c.numero_negocio "
+    "c.asistente, c.inmueble_id, c.numero_negocio, "
+    # Fijada arriba en la lista del panel (migración 051).
+    "c.fijada_en "
     "from conversaciones c join contactos ct on ct.id = c.contacto_id"
 )
 _COLUMNAS_MENSAJE = "id, conversacion_id, rol, contenido, tipo, wamid, creado_en, media_id, media_mime, media_nombre, analisis, media_url"
@@ -261,6 +263,17 @@ class ConversacionRepository:
                 )
 
     @staticmethod
+    def fijar(conversacion_id: int, fijada: bool) -> None:
+        """Fija la conversación arriba en la lista del panel o la suelta (migración 051). Volver a fijar una ya fijada no le
+        cambia el lugar: conserva su `fijada_en`."""
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                if fijada:
+                    cur.execute("update conversaciones set fijada_en = coalesce(fijada_en, now()) where id = %s", (conversacion_id,))
+                else:
+                    cur.execute("update conversaciones set fijada_en = null where id = %s", (conversacion_id,))
+
+    @staticmethod
     def listar(
         estado: Optional[str] = None,
         origen: Optional[str] = None,
@@ -297,9 +310,9 @@ class ConversacionRepository:
             params.extend([comodin] * 5)
         where = f"where {' and '.join(condiciones)}" if condiciones else ""
 
-        # Cola de escaladas: la más antigua primero. Cualquier otro filtro:
-        # la más reciente primero (lo último que se movió sube arriba).
-        orden = "c.creada_en asc" if estado == "escalada" else "c.actualizada_en desc"
+        # Las fijadas van primero (la última fijada arriba, migración 051). Después, en la cola de escaladas, la más antigua
+        # primero; con cualquier otro filtro, la más reciente primero (lo último que se movió sube arriba).
+        orden = "c.fijada_en desc nulls last, " + ("c.creada_en asc" if estado == "escalada" else "c.actualizada_en desc")
 
         with get_connection() as conn:
             with conn.cursor() as cur:
@@ -314,7 +327,7 @@ class ConversacionRepository:
                     f"""
                     select
                         c.id, c.canal, c.id_externo, ct.telefono, ct.nombre as contacto_nombre, c.nombre_perfil,
-                        c.origen, c.estado, c.vista_en, c.creada_en, c.actualizada_en, c.asistente,
+                        c.origen, c.estado, c.vista_en, c.creada_en, c.actualizada_en, c.asistente, c.fijada_en,
                         (select i.titulo from inmuebles i where i.id = c.inmueble_id) as inmueble_titulo,
                         l.nombre_cliente, l.producto_nombre,
                         m.rol as ultimo_mensaje_rol, m.contenido as ultimo_mensaje_contenido, m.creado_en as ultimo_mensaje_creado_en

@@ -11,6 +11,7 @@ from src.routes.inmuebles.logica import (
     faltantes,
     fecha_legible,
     ficha_para_el_asistente,
+    que_material,
     hora_legible,
     precio_para_el_asistente,
     requisitos_para_activar,
@@ -52,12 +53,13 @@ def test_dinero_nunca_es_float():
 
 class TestFicha:
     def test_la_ficha_trae_lo_que_el_asistente_puede_decir(self):
-        ficha = ficha_para_el_asistente(CASA, cantidad_material=4)
+        ficha = ficha_para_el_asistente(CASA, [{"url": "a", "tipo": "imagen"}, {"url": "b", "tipo": "imagen"}])
         assert "CASA-GYE-01" in ficha
         assert "10 m de frente por 20 m de fondo" in ficha
         assert "Baños: 2,5" in ficha
         assert "Construcción: 180,5 m²" in ficha
-        assert "enviar_ubicacion" in ficha and "4 (usa enviar_material" in ficha
+        assert "enviar_ubicacion" in ficha and "Material para mandar: las fotos (usa enviar_material" in ficha
+        assert "videos" not in ficha.split("Material para mandar")[1].split("\n")[0]  # solo fotos: no se habla de videos
         assert "Don Luis" not in ficha  # quién enseña la casa es interno
 
     def test_precio_oculto_por_defecto(self):
@@ -66,7 +68,8 @@ class TestFicha:
 
     def test_precio_visible_y_negociable(self):
         texto = precio_para_el_asistente({**CASA, "precio_negociable": True})
-        assert "$85,000.00" in texto and "conversable" in texto and "pasar_al_dueno" in texto
+        assert "$85,000.00" in texto and "sí es negociable" in texto and "pasar_al_dueno" in texto
+        assert "es conversable" not in texto
 
     def test_precio_final(self):
         assert "precio final" in precio_para_el_asistente({**CASA, "precio_negociable": False})
@@ -78,7 +81,17 @@ class TestFicha:
         assert "YA SE VENDIÓ" in ficha_para_el_asistente({**CASA, "estado": "vendido"})
 
     def test_sin_fotos_no_las_promete(self):
-        assert "no los prometas" in ficha_para_el_asistente(CASA, 0)
+        assert "no los prometas" in ficha_para_el_asistente(CASA, [])
+
+    def test_el_uso_mixto_se_explica(self):
+        ficha = ficha_para_el_asistente({**CASA, "uso": "mixto"})
+        assert "vivienda y también para local comercial (tiene uso de suelo comercial)" in ficha and "mixto" not in ficha
+
+    def test_que_material(self):
+        assert que_material([{"tipo": "imagen"}]) == "las fotos"
+        assert que_material([{"tipo": "imagen"}, {"tipo": "video"}]) == "las fotos y videos"
+        assert que_material([{"tipo": "video"}]) == "los videos"
+        assert que_material([]) == ""
 
     def test_catalogo_corto(self):
         texto = catalogo_para_el_asistente([CASA, {**CASA, "codigo": "LOCAL-1", "titulo": "Local", "tipo": "local", "mostrar_precio": False}])

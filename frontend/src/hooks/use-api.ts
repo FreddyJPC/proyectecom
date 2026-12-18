@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { ApiError, apiFetch } from "@/lib/api";
 
@@ -50,6 +50,9 @@ export function useApi<T>(path: string | null, opciones?: { intervalo?: number }
     return () => clearInterval(id);
   }, [path, intervalo]);
 
+  // Estable entre renders: se puede usar en efectos (p. ej. escuchar un aviso) sin volver a suscribirse en cada render.
+  const recargar = useCallback(() => setVersion((v) => v + 1), []);
+
   const actual = resultado?.clave === clave;
   return {
     data: resultado?.data ?? null,
@@ -58,6 +61,6 @@ export function useApi<T>(path: string | null, opciones?: { intervalo?: number }
     cargando: path !== null && !actual && resultado?.data == null,
     /** Hay una consulta en curso, aunque ya se vean datos anteriores. */
     actualizando: path !== null && !actual,
-    recargar: () => setVersion((v) => v + 1),
+    recargar,
   };
 }

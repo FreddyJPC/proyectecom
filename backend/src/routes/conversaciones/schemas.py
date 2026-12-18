@@ -22,6 +22,7 @@ class ConversacionResumenSchema(Schema):
     creada_en = fields.Str(data_key="creadaEn", allow_none=True)
     actualizada_en = fields.Str(data_key="actualizadaEn", allow_none=True)
     asistente = fields.Str()
+    fijada = fields.Bool()
 
 
 class TotalesPorFiltroRapidoSchema(Schema):
@@ -137,6 +138,7 @@ class ConversacionDetalleSchema(Schema):
     asistente = fields.Str()
     inmueble_id = fields.Int(data_key="inmuebleId", allow_none=True)
     inmueble_titulo = fields.Str(data_key="inmuebleTitulo", allow_none=True)
+    fijada = fields.Bool()
 
 
 class MensajeSchema(Schema):
@@ -171,6 +173,15 @@ class EnviarMaterialInputSchema(Schema):
     sku = fields.Str(required=True, validate=validate.Length(min=1, max=120))
     # Los archivos de la galería que eligió el dueño; vacío = todos.
     imagen_ids = fields.List(fields.Int(strict=True), data_key="imagenIds", load_default=list, validate=validate.Length(max=50))
+
+
+class FijarInputSchema(Schema):
+    """Fijar arriba (true) o soltar (false) una conversación en la lista del panel (migración 051)."""
+
+    class Meta:
+        unknown = EXCLUDE
+
+    fijada = fields.Bool(required=True)
 
 
 class NotasInputSchema(Schema):
@@ -208,5 +219,6 @@ class PedidoRocketfyInputSchema(Schema):
 
 pedido_rocketfy_input_schema = PedidoRocketfyInputSchema()
 notas_input_schema = NotasInputSchema()
+fijar_input_schema = FijarInputSchema()
 continuar_input_schema = ContinuarInputSchema()
 datos_envio_input_schema = DatosEnvioInputSchema(unknown=EXCLUDE)

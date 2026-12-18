@@ -10,12 +10,13 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
 
+from src.config.parametros import parametros
 from src.integrations.canales import etiqueta_de_cliente, get_registro_canales
 from src.integrations.llm.contratos import HerramientaLLM, ResultadoHerramienta
 from src.routes.imagenes.logica import PREFIJO_FOTO, PREFIJO_VIDEO, TIPO_VIDEO, galeria_para_enviar
 from src.routes.whatsapp.repository import ConversacionRepository, MensajeRepository
 
-from .logica import coordenadas, enlace_mapa, ubicacion_corta
+from .logica import coordenadas, dinero, enlace_mapa, presentar_al_dueno, que_material, ubicacion_corta
 from .repository import InmuebleRepository, InteresadoRepository, MaterialInmuebleRepository, VisitaRepository
 
 logger = logging.getLogger(__name__)
@@ -92,8 +93,9 @@ HERRAMIENTAS_INMUEBLES: List[HerramientaLLM] = [
     HerramientaLLM(
         nombre="pasar_contacto_para_ofertas",
         descripcion=(
-            "Para CUALQUIER oferta o cifra, forma de pago, reserva, gastos o tema de dinero: te da el contacto de quien ve esos "
-            "temas para que se lo pases al cliente con tus palabras. Tú nunca opinas sobre la cifra."
+            "SOLO cuando el cliente quiere negociar: hace una oferta o da una cifra, pregunta si es negociable o cuál es lo "
+            "último, o quiere hablar del precio, de una reserva o de cómo se paga. Te da el contacto del dueño y cómo pasárselo "
+            "(siempre con su número). NO la uses si solo preguntó cuánto cuesta. Tú nunca opinas sobre la cifra."
         ),
         parametros={
             "type": "object",
@@ -141,6 +143,24 @@ HERRAMIENTAS_INMUEBLES: List[HerramientaLLM] = [
         },
     ),
 ]
+
+
+def instrucciones_del_contacto(contacto: str, inmueble: dict, dueno: str) -> str:
+    """Cómo pasarle al cliente el contacto de quien negocia (entrada 0.0.216, con las palabras de Freddy): siempre como el dueño,
+    siempre con el número, sin enumerar temas («condiciones», «formas de pago») y sin opinar sobre ninguna cifra."""
+    quien = presentar_al_dueno(dueno, inmueble)
+    ejemplo = ""
+    if inmueble.get("mostrar_precio") and inmueble.get("precio") is not None:
+        ejemplo = f"Yo solo le podría indicar el precio publicado, {dinero(inmueble['precio'])}"
+        ejemplo += ", pero sí es negociable. " if inmueble.get("precio_negociable") is True else ". "
+    contactar_a = f"al {quien[3:]}" if quien.startswith("el ") else f"a {quien}"
+    ejemplo += f"Si gusta hablar de precios, puede contactar {contactar_a}; con él puede hablar de esos temas. Le dejo su número: …"
+    return (
+        f"Pásale este contacto CON su número, tal cual: «{contacto}». Preséntalo siempre como {quien} y aclara que tú solo "
+        "respondes dudas y pasas información. Di en general que con él puede hablar de esos temas: no enumeres temas (nunca "
+        "«condiciones», «formas de pago» ni «ofertas»). No opines sobre ninguna cifra. Si no le contesta, que te avise para "
+        f"indicarle que está intentando comunicarse. Ejemplo del tono (con tus palabras, sin repetir lo ya dicho): «{ejemplo}»"
+    )
 
 
 class HerramientasInmuebles:
@@ -275,7 +295,9 @@ class HerramientasInmuebles:
         ya_enviadas = self._mensajes.contar_fotos(conversacion_id, inmueble["codigo"])
         pendientes = galeria[ya_enviadas:]
         if not pendientes:
-            return "Ya le enviaste todas las fotos y videos de esta propiedad: no los repitas. Ofrécele la ubicación o una visita."
+            return (
+                f"Ya le enviaste antes {que_material(galeria)} de esta propiedad: no lo repitas. Ofrécele la ubicación o una visita."
+            )
         # Entrada 0.0.210 (pedido de Freddy): en una propiedad se manda TODO el material que falta de una vez, sin tandas
         # (el tope de «Material por envío» es para los productos de Victoria).
         tanda = pendientes
@@ -303,8 +325,14 @@ class HerramientasInmuebles:
         if not enviadas:
             return "No se pudieron enviar las fotos en este momento. Díselo con naturalidad y descríbela con su ficha."
         quedan = len(galeria) - ya_enviadas - enviadas
-        resto = f" Quedan {quedan} más: si quiere ver más, vuelve a usar esta herramienta." if quedan > 0 else ""
-        return f"Ya le enviaste {enviadas} archivo(s). Puedes decirle que se los mandaste.{resto}"
+        resto = " No se pudo mandar todo: si quiere ver más, vuelve a usar esta herramienta." if quedan > 0 else ""
+        # Entrada 0.0.216 (pedido de Freddy): al cliente solo «Le mandé las fotos» (o «fotos y videos» si de verdad fueron
+        # videos): sin números y sin hablar de lo que no hay.
+        lo_enviado = que_material(tanda[:enviadas])
+        return (
+            f"Ya le enviaste {lo_enviado}. Dile solo «Le mandé {lo_enviado}» (o algo parecido), sin decir cuántas son ni "
+            f"mencionar lo que no hay.{resto}"
+        )
 
     def _solicitar_visita(self, conversacion_id: int, entrada: dict) -> str:
         inmueble = self._propiedad(conversacion_id, entrada)
@@ -467,11 +495,7 @@ class HerramientasInmuebles:
             f"{conversacion.get('contacto_nombre') or conversacion.get('nombre_perfil') or 'sin nombre'} · {self._cliente(conversacion)}"
             + (f"\nDijo: {detalle}" if detalle else "") + "\nSe le pasó el contacto para negociar.",
         )
-        return (
-            f"Pásale con tus palabras este contacto, tal cual está: «{contacto}». Sin opinar sobre su cifra: dile que con esa "
-            "persona puede ver los temas de ofertas y precio, y que si no le contesta, te avise para indicarle que está intentando "
-            "comunicarse."
-        )
+        return instrucciones_del_contacto(contacto, inmueble, parametros.valor("inmuebles.como_llamar_al_dueno"))
 
     def _anotar_interes(self, conversacion_id: int, entrada: dict) -> str:
         inmueble = self._propiedad(conversacion_id, entrada)

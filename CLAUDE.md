@@ -126,7 +126,7 @@ Base de datos: **Supabase** (Postgres). Migraciones en `backend/migrations/`.
   pregunta o insinúa que es un bot, **pasa al dueño en silencio**; todo paso al dueño es en silencio (sin despedida). La bienvenida la manda
   el CÓDIGO tal cual (ficha). Ante cualquier cifra u oferta no opina: pasa el «contacto para ofertas» de la ficha. Los teléfonos de la
   ficha son datos personales: **solo en la base, nunca en el repositorio**. Horario de atención por parámetro (`inmuebles.hora_inicio/fin`). **Entrada 0.0.208:** si alguien escribe al número de Victoria por una propiedad, Victoria usa
-  `pasar_a_propiedades` y el asistente responde en el mismo turno; el nombre del perfil de WhatsApp pasa por `nombre_para_saludar`. **Entrada 0.0.214:** recordatorios de la casa (visita «Esperando al cliente» y quien dejó de responder) dentro de `jobs/seguimiento`, con tope propio (`inmuebles.tope_recordatorios`) y apagados de fábrica.
+  `pasar_a_propiedades` y el asistente responde en el mismo turno; el nombre del perfil de WhatsApp pasa por `nombre_para_saludar`. **Entrada 0.0.214:** recordatorios de la casa (visita «Esperando al cliente» y quien dejó de responder) dentro de `jobs/seguimiento`, con tope propio (`inmuebles.tope_recordatorios`) y apagados de fábrica. **Entrada 0.0.216:** el contacto de quien negocia se da SOLO si el cliente quiere negociar, siempre con el número y presentado como el dueño (`instrucciones_del_contacto`); al cliente nunca se le dicen cuántas fotos son ni «no hay videos».
 
 **Código**
 - Cambios con tests. Seguir el patrón de capas existente
@@ -167,7 +167,7 @@ PostgreSQL 16 (`/usr/lib/postgresql/16/bin`):
    `WHATSAPP_WEBHOOK_VERIFY_TOKEN=token-secreto-de-prueba`, y
    `SUPABASE_DB_URL=postgresql://postgres@localhost:5433/postgres`.
 4. `python tools/apply_migrations.py` y luego `python -m pytest -q`
-   desde `backend/`. Estado actual: **3275 tests pasando**.
+   desde `backend/`. Estado actual: **3289 tests pasando**.
 
 **Interfaz (frontend)** — sistema de diseño definido en ADR-009
 - Colores y estados **solo con tokens** de `src/app/globals.css` (`bg-primary`,
@@ -392,7 +392,7 @@ posible y rotarlos.
   2026-12-04 (PR #63, sin migración; 89 parámetros; Railway `0085e541`, Vercel `dpl_61sPDLEe…`; reversa: Railway `c3278af4`, Vercel
   `dpl_EfNygkNc…`).** La alerta y el vínculo automático necesitan encender `meta_anuncios` con los permisos `ads_read` (F0b). **No probado con
   la IA real.**
-- **Asistente de la casa de Sauces 8, versión 2 (entradas 0.0.205 y 0.0.206) — DESPLEGADO 2026-12-15 (PR #71; migración **049** aplicada antes del código: 49 migraciones; Railway `eba817f6`, Vercel `dpl_EGHxLiGn…`; reversa: Railway `b487747b`, Vercel `dpl_Ao6NhBv5…`, las columnas nuevas no estorban al código viejo):** ficha `CASA-GYE-01` cargada y activa (los teléfonos solo en la base) y parámetros de la persona y de la confirmación de visita guardados. Camino B: el anuncio de la casa ya está vinculado a la ficha y apunta al número de Victoria (entrada 0.0.207), pero está **pausado** y la cuenta en su límite de gasto. Anuncio **activo** desde 2026-12-16 (0.0.212) y primeros interesados reales atendidos; recordatorios de la casa en producción (migración **050**, 50 migraciones) y **encendidos** el 2026-12-16 (0.0.215).
+- **Asistente de la casa de Sauces 8, versión 2 (entradas 0.0.205 y 0.0.206) — DESPLEGADO 2026-12-15 (PR #71; migración **049** aplicada antes del código: 49 migraciones; Railway `eba817f6`, Vercel `dpl_EGHxLiGn…`; reversa: Railway `b487747b`, Vercel `dpl_Ao6NhBv5…`, las columnas nuevas no estorban al código viejo):** ficha `CASA-GYE-01` cargada y activa (los teléfonos solo en la base) y parámetros de la persona y de la confirmación de visita guardados. Camino B: el anuncio de la casa ya está vinculado a la ficha y apunta al número de Victoria (entrada 0.0.207), pero está **pausado** y la cuenta en su límite de gasto. Anuncio **activo** desde 2026-12-16 (0.0.212) y primeros interesados reales atendidos; recordatorios de la casa en producción (migración **050**, 50 migraciones) y **encendidos** el 2026-12-16 (0.0.215). **Entrada 0.0.216 (sin desplegar):** correcciones tras revisar los chats («negociable», «le mandé las fotos», papá «el dueño de la casa» solo ante intención de negociar, sin aviso de Telegram por recordatorio) y «Fijar arriba» en Conversaciones (migración **051**).
 - Código listo para desplegar: firma del webhook de WhatsApp, jobs bajo
   gunicorn (`ENABLE_SCHEDULER`), `gunicorn.conf.py`, `/health`.
 - **Pendiente:** crear el servicio en Railway y cargar variables, desplegar el

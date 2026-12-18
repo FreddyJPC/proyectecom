@@ -64,3 +64,4 @@ Notas:
 - Costo logístico (entrada 0.0.183): los Ajustes traen envío $7,50 + logística $1,74 + IVA 15 % (`costoLogisticoPedido` $10,63); cada producto trae
   `bodegaEfectiva` y `costoLogistico`; el pedido 1030 tiene un costo real anotado ($10,69) y `PUT /pedidos/<id>/logistica-real` lo cambia en memoria;
   la conversación 299 (Lucía) tiene una cotización de 2 bodegas (aviso «Salen de 2 bodegas distintas»).
+- Fijar chats (entrada 0.0.216, migración 051): la conversación de la casa (288) viene fijada (ícono en la lista) y `PATCH /conversaciones/<id>/fijada` fija o suelta en memoria; las fijadas salen primero. Con `ROL=asesor` responde 403 (el botón no se muestra).

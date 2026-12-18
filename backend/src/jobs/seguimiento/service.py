@@ -132,7 +132,7 @@ class SeguimientoService:
     # ------------------------------------------------------------------ recordatorios de la casa (entrada 0.0.214)
     def _correr_casa(self, ahora: datetime, resumen: Dict[str, Any]) -> None:
         """A los interesados en una propiedad que se quedaron callados: un mensaje, una vez, antes de que se cierren las 24 h
-        gratuitas y dentro del horario del asistente. Tope propio (aparte del de la tienda) y aviso si se alcanza."""
+        gratuitas y dentro del horario del asistente. Tope propio (aparte del de la tienda) y aviso solo si se alcanza."""
         from src.routes.inmuebles.logica import saludo_segun_hora  # perezoso: evita cargar inmuebles al importar la tarea
 
         activos = [(tipo, clave_texto) for tipo, clave, clave_texto in RECORDATORIOS_CASA if parametros.valor(clave)]
@@ -164,8 +164,10 @@ class SeguimientoService:
                     resumen["enviados"].append({**candidato, "tipo": tipo})
                 elif resultado == "fallido":
                     resumen["fallidos"] += 1
+        # Sin aviso por cada recordatorio (pedido de Freddy, entrada 0.0.216): se ven en la conversación. Solo se avisa si se
+        # llega al máximo del día, porque ahí quedan interesados sin su recordatorio.
         if resumen["enviados"]:
-            self._avisar_recordatorios_casa(resumen["enviados"])
+            logger.info("Recordatorios de la casa: %d enviados", len(resumen["enviados"]))
         if quedaron_sin_cupo:
             self._telegram.notificar_aviso(
                 "⚠️ Se alcanzó el máximo de recordatorios de propiedades del día",
@@ -192,17 +194,6 @@ class SeguimientoService:
         except Exception:
             logger.exception("El recordatorio %s se envió pero no se pudo anotar en la conversación", seguimiento_id)
         return "enviado"
-
-    def _avisar_recordatorios_casa(self, enviados: List[Dict[str, Any]]) -> None:
-        lineas = []
-        for e in enviados:
-            nombre = f"{e['nombre']} · " if e.get("nombre") else ""
-            motivo = "visita sin confirmar" if e["tipo"] == TIPO_CASA_VISITA else "dejó de responder"
-            lineas.append(f"• {nombre}{etiqueta_de_cliente(e['canal'], e['id_externo'], e.get('telefono'))} ({motivo})")
-        self._telegram.notificar_aviso(
-            f"🏠 Recordatorio de la casa: se le escribió a {len(enviados)} interesado{'s' if len(enviados) != 1 else ''}",
-            "\n".join(lineas) + "\n\nSi contestan, el asistente los atiende. Míralos en la app: Conversaciones.",
-        )
 
     def _enviar_tipo(self, tipo: str, canales: List[str], ahora: datetime, cupo: int, resumen: Dict[str, Any]) -> int:
         """Envía los seguimientos de un tipo mientras haya cupo. Devuelve el cupo que queda."""

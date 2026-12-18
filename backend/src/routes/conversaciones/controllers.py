@@ -22,6 +22,7 @@ from .schemas import (
     conversacion_lista_schema,
     enviar_material_input_schema,
     enviar_mensaje_input_schema,
+    fijar_input_schema,
     mensaje_schema,
     notas_input_schema,
     pedido_rocketfy_input_schema,
@@ -224,6 +225,22 @@ def reactivar_conversacion(conversacion_id: int):
     except ConversacionNoEncontradaError as exc:
         return jsonify(error=str(exc)), 404
     return jsonify(status="ok"), 200
+
+
+@conversaciones_bp.patch("/<int:conversacion_id>/fijada")
+def fijar_conversacion(conversacion_id: int):
+    """Fija la conversación arriba en la lista o la suelta. Solo el dueño (regla de `config/acceso.py`: no está en la lista
+    del asesor)."""
+    try:
+        data = fijar_input_schema.load(request.get_json(force=True, silent=True) or {})
+    except ValidationError as exc:
+        return jsonify(error="Datos inválidos.", detalle=exc.messages), 422
+
+    try:
+        _build_service().fijar(conversacion_id, data["fijada"])
+    except ConversacionNoEncontradaError as exc:
+        return jsonify(error=str(exc)), 404
+    return jsonify(status="ok", fijada=data["fijada"]), 200
 
 
 @conversaciones_bp.patch("/<int:conversacion_id>/notas")

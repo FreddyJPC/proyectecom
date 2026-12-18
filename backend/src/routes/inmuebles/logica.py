@@ -6,6 +6,8 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Optional
 
+from src.routes.imagenes.logica import TIPO_VIDEO
+
 ZONA_ECUADOR = timezone(timedelta(hours=-5))  # Ecuador no cambia de hora en el año
 
 TIPOS = ("casa", "departamento", "terreno", "local", "oficina", "bodega", "otro")
@@ -18,6 +20,17 @@ TIPOS_INTERES = ("oferta", "financiamiento", "corredor", "llamada")
 NOMBRE_TIPO = {
     "casa": "Casa", "departamento": "Departamento", "terreno": "Terreno", "local": "Local comercial", "oficina": "Oficina",
     "bodega": "Bodega", "otro": "Propiedad",
+}
+# Cómo se nombra la propiedad en una frase («el dueño de la casa», «el dueño del terreno»).
+_CON_ARTICULO = {
+    "casa": "de la casa", "departamento": "del departamento", "terreno": "del terreno", "local": "del local",
+    "oficina": "de la oficina", "bodega": "de la bodega", "otro": "de la propiedad",
+}
+# Cómo se le dice el uso al cliente (entrada 0.0.216): «mixto» confunde, se explica qué permite.
+NOMBRE_USO = {
+    "residencial": "para vivienda",
+    "comercial": "comercial (tiene uso de suelo comercial)",
+    "mixto": "sirve para vivienda y también para local comercial (tiene uso de suelo comercial)",
 }
 NOMBRE_ESTADO_VISITA = {
     "por_definir": "el cliente quedó en confirmar qué día y a qué hora",
@@ -119,12 +132,41 @@ def _linea(etiqueta: str, valor: Any) -> Optional[str]:
     return f"- {etiqueta}: {str(valor).strip()}"
 
 
+def del_inmueble(inmueble: Dict[str, Any]) -> str:
+    return _CON_ARTICULO.get(inmueble.get("tipo"), "de la propiedad")
+
+
+def presentar_al_dueno(dueno: str, inmueble: Dict[str, Any]) -> str:
+    """Cómo se presenta a quien negocia: SIEMPRE como el dueño (pedido de Freddy, entrada 0.0.216): «mi papá, el dueño de la
+    casa». Si el parámetro ya dice «el dueño» o «el propietario», no se repite."""
+    dueno = (dueno or "").strip()
+    titulo = f"el dueño {del_inmueble(inmueble)}"
+    if not dueno or any(p in dueno.lower() for p in ("dueñ", "propietari")):
+        return titulo
+    return f"{dueno}, {titulo}"
+
+
+def que_material(archivos: Iterable[Dict[str, Any]]) -> str:
+    """«las fotos», «los videos» o «las fotos y videos», según lo que de verdad hay o se mandó (entrada 0.0.216: el cliente
+    nunca oye «fotos y videos» si solo recibió fotos, ni cuántas son)."""
+    tipos = {a.get("tipo") for a in archivos}
+    hay_videos = TIPO_VIDEO in tipos
+    hay_fotos = bool(tipos - {TIPO_VIDEO})
+    if hay_fotos and hay_videos:
+        return "las fotos y videos"
+    if hay_videos:
+        return "los videos"
+    return "las fotos" if hay_fotos else ""
+
+
 def precio_para_el_asistente(inmueble: Dict[str, Any]) -> str:
-    """Qué puede decir del precio. Lo decide el dueño en la ficha: decirlo o no, y si es negociable. Las ofertas y todo tema de
-    dinero van a quien negocia (`contacto_ofertas`, migración 049) o, si no hay, al dueño."""
+    """Qué puede decir del precio. Lo decide el dueño en la ficha: decirlo o no, y si es negociable. El contacto de quien
+    negocia (`contacto_ofertas`, migración 049) se da SOLO cuando el cliente quiere negociar, nunca por iniciativa propia
+    (entrada 0.0.216); si no hay contacto, pasa al dueño."""
     con_contacto = bool((inmueble.get("contacto_ofertas") or "").strip())
     a_quien = (
-        "usa pasar_contacto_para_ofertas (le das el contacto de quien ve esos temas)" if con_contacto else "usa pasar_al_dueno"
+        "usa pasar_contacto_para_ofertas (te dice cómo pasarle el contacto, siempre con su número)"
+        if con_contacto else "usa pasar_al_dueno"
     )
     if not inmueble.get("mostrar_precio") or inmueble.get("precio") is None:
         return f"- Precio: NO lo digas. Si el cliente lo pregunta, {a_quien}."
@@ -133,18 +175,25 @@ def precio_para_el_asistente(inmueble: Dict[str, Any]) -> str:
         base += " al mes"
     negociable = inmueble.get("precio_negociable")
     regla = (
-        f" Ante CUALQUIER oferta o cifra («le ofrezco…», «¿en cuánto la deja?», «¿cuál es lo último?»), forma de pago, "
-        f"reserva, gastos de escritura o cualquier tema de dinero: no opines sobre la cifra (ni «es muy poco» ni «puede ser»), {a_quien}."
+        " Cuando el cliente quiere negociar (hace una oferta o da una cifra: «le ofrezco…», «¿en cuánto la deja?», «¿cuál es "
+        "lo último?», «¿cuál es el valor tope?»; pregunta si es negociable; o quiere hablar del precio, de una reserva o de cómo "
+        f"se paga): no opines sobre la cifra (ni «es muy poco» ni «puede ser») y {a_quien}. Si solo pregunta cuánto cuesta, "
+        "dile el precio y NO ofrezcas ningún contacto."
     )
     if negociable is True:
-        return base + ". Si preguntan si es negociable: sí, es conversable, pero eso no significa aceptar ni rechazar ofertas." + regla
+        return (
+            base + ". Es negociable: si lo preguntan, di que sí es negociable (di «negociable», nunca «conversable»); eso no "
+            "significa aceptar ni rechazar ninguna oferta." + regla
+        )
     if negociable is False:
         return base + ". Es el precio final." + regla
     return base + ". No digas si es negociable." + regla
 
 
-def ficha_para_el_asistente(inmueble: Dict[str, Any], cantidad_material: int = 0) -> str:
-    """La ficha de la propiedad en texto: es TODO lo que el asistente sabe de ella (lo que no está aquí no lo inventa)."""
+def ficha_para_el_asistente(inmueble: Dict[str, Any], material: Iterable[Dict[str, Any]] = ()) -> str:
+    """La ficha de la propiedad en texto: es TODO lo que el asistente sabe de ella (lo que no está aquí no lo inventa).
+    `material` es la galería que se puede mandar (`galeria_para_enviar`): solo importa si hay fotos, videos o ambos."""
+    hay = que_material(material)
     medidas = None
     if inmueble.get("frente_m") is not None and inmueble.get("fondo_m") is not None:
         medidas = f"{_numero(inmueble['frente_m'])} m de frente por {_numero(inmueble['fondo_m'])} m de fondo"
@@ -164,7 +213,7 @@ def ficha_para_el_asistente(inmueble: Dict[str, Any], cantidad_material: int = 0
         _linea("Habitaciones", inmueble.get("habitaciones")),
         _linea("Baños", _numero(inmueble["banos"]) if inmueble.get("banos") is not None else None),
         _linea("Parqueaderos", inmueble.get("parqueaderos")),
-        _linea("Uso o zona", inmueble.get("uso")),
+        _linea("Uso (dilo con estas palabras)", NOMBRE_USO.get(inmueble.get("uso"), inmueble.get("uso"))),
         _linea("Descripción", inmueble.get("descripcion")),
         _linea("Características", inmueble.get("caracteristicas")),
         _linea("Servicios", inmueble.get("servicios")),
@@ -172,7 +221,8 @@ def ficha_para_el_asistente(inmueble: Dict[str, Any], cantidad_material: int = 0
         precio_para_el_asistente(inmueble),
         _linea("Horarios en que se puede visitar", inmueble.get("horarios_visita"))
         or "- Horarios de visita: no definidos. Pregunta al cliente qué día y hora prefiere.",
-        f"- Fotos y videos: {cantidad_material} (usa enviar_material para mandarlos)" if cantidad_material else "- Fotos y videos: no hay todavía; no los prometas.",
+        f"- Material para mandar: {hay} (usa enviar_material; al cliente no le digas cuántos archivos son)"
+        if hay else "- Fotos y videos: no hay todavía; no los prometas.",
         _linea("Preguntas frecuentes (respóndelas tal cual)", inmueble.get("preguntas_frecuentes")),
         _linea("Temas de los que NO hablas (si preguntan, usa pasar_al_dueno)", inmueble.get("temas_no_responder")),
     ]

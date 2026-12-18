@@ -28,6 +28,7 @@ import { DatosEnvioDialog } from "./datos-envio-dialog";
 import { PedidoRocketfyDialog } from "./pedido-rocketfy-dialog";
 import { EnviarArchivoDialog } from "./enviar-archivo-dialog";
 import { EnviarMaterialDialog } from "./enviar-material-dialog";
+import { FijarConversacion } from "./fijar-conversacion";
 import { OrigenCliente } from "./origen-cliente";
 
 const REFRESCO_MS = 15_000;
@@ -542,6 +543,7 @@ export default function ConversacionDetallePage() {
               <span className="tabular truncate text-xs text-muted-foreground">{lineaDeCanal(conversacion)}</span>
             </div>
           </div>
+          <FijarConversacion conversacionId={id} fijada={conversacion.fijada} onCambio={recargar} />
           {/* Entrada 0.0.182: el detalle (compra, envío, cliente, notas, origen) ya no es una tercera columna fija que apretaba el
               chat: se abre en un panel lateral, en cualquier tamaño de pantalla. El punto avisa que hay algo por hacer ahí. */}
           <Sheet open={panelAbierto} onOpenChange={setPanelAbierto}>
